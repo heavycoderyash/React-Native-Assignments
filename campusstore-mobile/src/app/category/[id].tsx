@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import ProductCard from '@/components/ProductCard';
@@ -35,32 +35,48 @@ export default function CategoryScreen() {
       <Stack.Screen options={{ title: category?.name ?? 'Category' }} />
 
       {category ? (
-        <ScrollView contentContainerStyle={styles.content}>
-          {imageFailed ? (
-            <View style={[styles.banner, styles.bannerFallback]}>
-              <Text style={styles.bannerFallbackText}>{category.name.charAt(0)}</Text>
+        <FlatList
+          data={categoryProducts}
+          renderItem={({ item }) => <ProductCard product={item} onAdd={handleAdd} />}
+          keyExtractor={(item) => item.id}
+          numColumns={2}
+          columnWrapperStyle={styles.row}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          ListHeaderComponent={
+            <View style={styles.listHeader}>
+              {imageFailed ? (
+                <View style={[styles.banner, styles.bannerFallback]}>
+                  <Text style={styles.bannerFallbackText}>{category.name.charAt(0)}</Text>
+                </View>
+              ) : (
+                <Image
+                  source={{ uri: category.image }}
+                  style={styles.banner}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                  onError={() => setImageFailed(true)}
+                />
+              )}
+              <Text style={styles.title}>{category.name}</Text>
+              <Text style={styles.meta}>
+                {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'}{' '}
+                available
+              </Text>
             </View>
-          ) : (
-            <Image
-              source={{ uri: category.image }}
-              style={styles.banner}
-              resizeMode="cover"
-              accessibilityIgnoresInvertColors
-              onError={() => setImageFailed(true)}
-            />
-          )}
-
-          <Text style={styles.title}>{category.name}</Text>
-          <Text style={styles.meta}>
-            {categoryProducts.length} {categoryProducts.length === 1 ? 'item' : 'items'} available
-          </Text>
-
-          <View style={styles.productGrid}>
-            {categoryProducts.map((product) => (
-              <ProductCard key={product.id} product={product} onAdd={handleAdd} />
-            ))}
-          </View>
-        </ScrollView>
+          }
+          ListEmptyComponent={
+            // Valid category, but nothing stocked yet (different from "not found").
+            <View style={styles.empty}>
+              <Text style={styles.emptyIcon}>0</Text>
+              <Text style={styles.emptyTitle}>No products here yet</Text>
+              <Text style={styles.emptyText}>
+                {category.name} is a real category, but the shelf is empty right now. Check back
+                after the next campus restock.
+              </Text>
+            </View>
+          }
+        />
       ) : (
         <View style={styles.notFound}>
           <Text style={styles.notFoundCode}>?</Text>
@@ -117,7 +133,7 @@ const styles = StyleSheet.create({
     color: COLORS.primary,
   },
   title: {
-    marginTop: 18,
+    marginTop: 16,
     fontSize: 26,
     fontWeight: '800',
     color: COLORS.textDark,
@@ -127,11 +143,47 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.textMuted,
   },
-  productGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  listHeader: {
+    marginBottom: 16,
+  },
+  row: {
+    // Two cards per row: ProductCard is 48% wide, so space-between leaves a gap in the middle.
     justifyContent: 'space-between',
-    marginTop: 16,
+  },
+  empty: {
+    alignItems: 'center',
+    paddingVertical: 32,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  emptyIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    textAlign: 'center',
+    lineHeight: 64,
+    fontSize: 28,
+    fontWeight: '800',
+    color: '#92400E',
+    backgroundColor: '#FEF3C7',
+    overflow: 'hidden',
+  },
+  emptyTitle: {
+    marginTop: 14,
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.textDark,
+  },
+  emptyText: {
+    marginTop: 6,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: COLORS.textMuted,
   },
   notFound: {
     flex: 1,

@@ -13,11 +13,93 @@ npx expo start
 
 Scan the QR code with Expo Go, or press `a` / `i` for an Android emulator / iOS simulator.
 
+## Screenshots
+
+| Home | Category (FlatList) | Empty category | Category not found |
+|---|---|---|---|
+| ![Home](screenshots/home.jpg) | ![Category](screenshots/category.jpg) | ![Empty](screenshots/empty.jpg) | ![Not found](screenshots/not-found.jpg) |
+
+## Navigation flow
+
+```text
+Root Stack (src/app/_layout.tsx)
+ ├─ (tabs)  ─ native tabs (src/app/(tabs)/_layout.tsx)
+ │    ├─ Home    (index.tsx)   search + category grid
+ │    │     └─ tap category ─▶ router.push({ pathname: '/category/[id]', params: { id } })
+ │    └─ Explore (explore.tsx)
+ └─ category/[id]  (src/app/category/[id].tsx)
+       ├─ valid id, has products  → 2-column FlatList of ProductCards
+       ├─ valid id, no products   → ListEmptyComponent ("No products here yet")
+       └─ unknown id              → "Category not found" view + Back to Home
+       (header back button returns to Home)
+```
+
+## Folder tree
+
+```text
+src/
+  app/
+    _layout.tsx          root Stack
+    (tabs)/
+      _layout.tsx        native tabs (Home, Explore)
+      index.tsx          Home: header, controlled search, category grid
+      explore.tsx        Explore tab
+    category/
+      [id].tsx           dynamic category screen (FlatList)
+  components/
+    CategoryCard.tsx     reusable category card (onPress callback)
+    ProductCard.tsx      reusable product card (onAdd callback)
+  data/
+    categories.ts        Category type + 6 categories
+    products.ts          Product type + 15 products
+```
+
+## TypeScript models
+
+```ts
+// src/data/categories.ts
+export type Category = {
+  id: string;
+  name: string;
+  image: string;
+};
+
+// src/data/products.ts
+export type Product = {
+  id: string;
+  categoryId: string; // → Category.id
+  name: string;
+  price: number;      // number in data, ₹ added in the UI
+  quantity: string;   // pack size, e.g. "Pack of 5"
+  image: string;
+};
+```
+
+## Test scenarios
+
+| # | Scenario | Steps | Expected result |
+|---|---|---|---|
+| 1 | App launch | Open the app | Home shows header, search, category grid; no crash |
+| 2 | Controlled search | Type `notebook` | Clear button + "Searching for: notebook" appear |
+| 3 | Clear search | Tap **Clear** | Input empties; Clear and preview disappear |
+| 4 | Whitespace only | Type spaces | Clear appears, preview does not (query is trimmed) |
+| 5 | Category routing | Tap each of the 6 cards | Correct header title and products for each |
+| 6 | Filtering | Open Stationery, then Snacks | Each shows only its own 3 products |
+| 7 | Two-column grid | Open any stocked category | 2 cards per row, title + item count in header |
+| 8 | ADD placeholder | Tap ADD on a product | Alert names that product; no cart/counter |
+| 9 | Valid empty category | Open **Lab & Workshop Gear** | "No products here yet" (empty state) |
+| 10 | Invalid category | Open `/category/999` | "Category not found" view (different from #9) |
+| 11 | Back navigation | Press header back / Back to Home | Returns to Home with tabs visible |
+| 12 | Tabs | Switch Home ↔ Explore | Both tabs work |
+| 13 | Image fallback | Turn off network, open a category | Cards show a letter instead of a broken image |
+
+To open an invalid ID in Expo Go: `exp://<your-ip>:8081/--/category/999`.
+
 ## Milestones
 
 ### Assignment 1 — Static Home shell (tag: `assignment-1`)
 
-- `src/app/index.tsx` is the CampusStore Home screen.
+- `src/app/index.tsx` (now `src/app/(tabs)/index.tsx`) is the CampusStore Home screen.
 - `SafeAreaView` (from `react-native-safe-area-context`) keeps content clear of the notch/status bar.
 - Header shows the app name, tagline "Ready for your next class" and campus location, laid out
   with horizontal rows (`flexDirection: 'row'`).
@@ -93,3 +175,18 @@ type Product = {
   image: string;
 };
 ```
+
+### Assignment 5 — Complete browsing experience (tag: `assignment-5`)
+
+- The category screen's `ScrollView` + `map` is replaced by a **FlatList**:
+  `data={categoryProducts}`, `renderItem={({ item }) => <ProductCard product={item} onAdd={handleAdd} />}`,
+  `keyExtractor={(item) => item.id}`, `numColumns={2}`.
+- `columnWrapperStyle` (`justifyContent: 'space-between'`) keeps two equal cards per row.
+- `ListHeaderComponent` shows the category banner, title and item count.
+- `ListEmptyComponent` explains that a **valid** category has no products yet. The new
+  "Lab & Workshop Gear" category (id `6`) has no products, so it demonstrates this state.
+- An unknown ID still shows the separate red "Category not found" view, so empty and invalid look
+  different.
+- ADD still only shows the product-specific alert; there is no cart.
+- README now documents the navigation flow, folder tree, TypeScript models, test scenarios and
+  screenshots.

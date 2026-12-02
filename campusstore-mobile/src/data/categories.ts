@@ -35,4 +35,11 @@ export const categories: Category[] = [
     image:
       'https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?w=400&q=70&auto=format&fit=crop',
   },
+  {
+    // A real category that has no products yet: shows the FlatList empty state.
+    id: '6',
+    name: 'Lab & Workshop Gear',
+    image:
+      'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=400&q=70&auto=format&fit=crop',
+  },
 ];
