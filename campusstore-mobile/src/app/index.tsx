@@ -1,7 +1,18 @@
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import CategoryCard from '@/components/CategoryCard';
+import { categories, Category } from '@/data/categories';
+
 export default function HomeScreen() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const trimmedQuery = searchQuery.trim();
+
+  const handleCategoryPress = (category: Category) => {
+    Alert.alert(category.name, `You selected ${category.name}. Category pages are coming soon!`);
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       {/* Header */}
@@ -22,13 +33,32 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* Search (uncontrolled for now) */}
+      {/* Controlled search */}
       <View style={styles.searchWrapper}>
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Search notebooks, pens, snacks, bottles..."
-          placeholderTextColor="#7A8699"
-        />
+        <View style={styles.searchRow}>
+          <TextInput
+            style={styles.searchInput}
+            placeholder="Search notebooks, pens, snacks, bottles..."
+            placeholderTextColor="#7A8699"
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            returnKeyType="search"
+          />
+          {searchQuery.length > 0 && (
+            <Pressable
+              style={styles.clearButton}
+              onPress={() => setSearchQuery('')}
+              accessibilityRole="button"
+              accessibilityLabel="Clear search">
+              <Text style={styles.clearButtonText}>Clear</Text>
+            </Pressable>
+          )}
+        </View>
+        {trimmedQuery.length > 0 && (
+          <Text style={styles.searchPreview}>
+            Searching for: <Text style={styles.searchPreviewQuery}>{trimmedQuery}</Text>
+          </Text>
+        )}
       </View>
 
       {/* Scrollable content */}
@@ -45,6 +75,12 @@ export default function HomeScreen() {
           </Text>
         </View>
 
+        <View style={styles.grid}>
+          {categories.map((category) => (
+            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+          ))}
+        </View>
+
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>Exam week tip</Text>
           <Text style={styles.infoText}>
@@ -54,7 +90,7 @@ export default function HomeScreen() {
 
         <View style={styles.infoRow}>
           <View style={styles.infoPill}>
-            <Text style={styles.infoPillValue}>5</Text>
+            <Text style={styles.infoPillValue}>{categories.length}</Text>
             <Text style={styles.infoPillLabel}>Categories</Text>
           </View>
           <View style={styles.infoPill}>
@@ -148,7 +184,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     backgroundColor: COLORS.background,
   },
+  searchRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   searchInput: {
+    flex: 1,
     height: 48,
     paddingHorizontal: 16,
     borderRadius: 12,
@@ -157,6 +198,34 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     fontSize: 15,
     color: COLORS.textDark,
+  },
+  clearButton: {
+    marginLeft: 10,
+    height: 48,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+  },
+  clearButtonText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  searchPreview: {
+    marginTop: 10,
+    fontSize: 14,
+    color: COLORS.textMuted,
+  },
+  searchPreviewQuery: {
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    marginTop: 16,
   },
   scroll: {
     flex: 1,
