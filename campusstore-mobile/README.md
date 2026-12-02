@@ -15,9 +15,9 @@ Scan the QR code with Expo Go, or press `a` / `i` for an Android emulator / iOS 
 
 ## Screenshots
 
-| Home | Category (FlatList) | Empty category | Category not found |
-|---|---|---|---|
-| ![Home](screenshots/home.jpg) | ![Category](screenshots/category.jpg) | ![Empty](screenshots/empty.jpg) | ![Not found](screenshots/not-found.jpg) |
+| Home(1) | Home(2) | Category (FlatList) | Empty category | Category not found |
+|---|---|---|---|---|
+| ![Home](screenshots/1a.jpeg) | ![Home](screenshots/1b.jpeg) | ![Category](screenshots/2.jpeg) | ![Empty](screenshots/3.jpeg) | ![Not found](screenshots/4.jpeg) |
 
 ## Navigation flow
 
