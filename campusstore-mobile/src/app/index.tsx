@@ -1,0 +1,227 @@
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+export default function HomeScreen() {
+  return (
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      {/* Header */}
+      <View style={styles.header}>
+        <View style={styles.headerRow}>
+          <View style={styles.logoBadge}>
+            <Text style={styles.logoText}>CS</Text>
+          </View>
+          <View style={styles.headerTextBlock}>
+            <Text style={styles.appName}>CampusStore</Text>
+            <Text style={styles.tagline}>Ready for your next class</Text>
+          </View>
+        </View>
+
+        <View style={styles.locationRow}>
+          <Text style={styles.locationLabel}>Delivering to</Text>
+          <Text style={styles.locationValue}>Hostel Block C, North Campus</Text>
+        </View>
+      </View>
+
+      {/* Search (uncontrolled for now) */}
+      <View style={styles.searchWrapper}>
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search notebooks, pens, snacks, bottles..."
+          placeholderTextColor="#7A8699"
+        />
+      </View>
+
+      {/* Scrollable content */}
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Shop by Category</Text>
+          <Text style={styles.sectionIntro}>
+            Everything you need between lectures, labs and late-night study sessions. Browse
+            stationery, snacks, study gear, water bottles and hostel room essentials — all picked
+            for campus life.
+          </Text>
+        </View>
+
+        <View style={styles.infoCard}>
+          <Text style={styles.infoTitle}>Exam week tip</Text>
+          <Text style={styles.infoText}>
+            Stock up on highlighters and sticky notes before the library rush begins.
+          </Text>
+        </View>
+
+        <View style={styles.infoRow}>
+          <View style={styles.infoPill}>
+            <Text style={styles.infoPillValue}>5</Text>
+            <Text style={styles.infoPillLabel}>Categories</Text>
+          </View>
+          <View style={styles.infoPill}>
+            <Text style={styles.infoPillValue}>9 AM</Text>
+            <Text style={styles.infoPillLabel}>Store opens</Text>
+          </View>
+          <View style={styles.infoPill}>
+            <Text style={styles.infoPillValue}>Gate 2</Text>
+            <Text style={styles.infoPillLabel}>Pickup point</Text>
+          </View>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const COLORS = {
+  primary: '#1E3A8A',
+  accent: '#F59E0B',
+  background: '#F4F6FB',
+  surface: '#FFFFFF',
+  textDark: '#0F172A',
+  textMuted: '#475569',
+  border: '#D6DCE8',
+};
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.primary,
+  },
+  header: {
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 16,
+    backgroundColor: COLORS.primary,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  logoBadge: {
+    width: 48,
+    height: 48,
+    borderRadius: 12,
+    backgroundColor: COLORS.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 12,
+  },
+  logoText: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  headerTextBlock: {
+    flex: 1,
+  },
+  appName: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  tagline: {
+    fontSize: 14,
+    color: '#C7D2FE',
+    marginTop: 2,
+  },
+  locationRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    marginTop: 14,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.12)',
+  },
+  locationLabel: {
+    fontSize: 13,
+    color: '#C7D2FE',
+    marginRight: 6,
+  },
+  locationValue: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  searchWrapper: {
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: COLORS.background,
+  },
+  searchInput: {
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+    fontSize: 15,
+    color: COLORS.textDark,
+  },
+  scroll: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  scrollContent: {
+    paddingHorizontal: 20,
+    paddingBottom: 100,
+  },
+  section: {
+    marginTop: 8,
+  },
+  sectionTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: COLORS.textDark,
+  },
+  sectionIntro: {
+    fontSize: 15,
+    lineHeight: 22,
+    color: COLORS.textMuted,
+    marginTop: 8,
+  },
+  infoCard: {
+    marginTop: 20,
+    padding: 16,
+    borderRadius: 14,
+    backgroundColor: '#FEF3C7',
+    borderLeftWidth: 4,
+    borderLeftColor: COLORS.accent,
+  },
+  infoTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#92400E',
+  },
+  infoText: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: '#78350F',
+    marginTop: 4,
+  },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 20,
+    gap: 10,
+  },
+  infoPill: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  infoPillValue: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: COLORS.primary,
+  },
+  infoPillLabel: {
+    fontSize: 12,
+    color: COLORS.textMuted,
+    marginTop: 4,
+  },
+});
