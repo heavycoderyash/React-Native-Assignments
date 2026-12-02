@@ -64,3 +64,32 @@ Root Stack
  │    └─ Home ── tap category card ──▶ router.push('/category/[id]')
  └─ category/[id]     ← pushed on the Stack, back returns to Home
 ```
+
+### Assignment 4 — Product data and reusable cards (tag: `assignment-4`)
+
+- `src/data/products.ts` exports the `Product` type
+  `{ id, categoryId, name, price, quantity, image }` and a typed `Product[]` with **15 campus
+  products**, 3 in each of the 5 categories. Every `categoryId` matches a real `Category.id`.
+- `price` is stored as a **number** (e.g. `85`); the `₹` symbol is added only in the UI.
+- `src/components/ProductCard.tsx` is a reusable card that receives `product: Product` and
+  `onAdd: (product: Product) => void`. It shows the image (with a letter fallback), the name (max
+  2 lines), the pack size, the `₹` price and an **ADD** `Pressable`.
+- The category screen uses `products.filter(product => product.categoryId === id)` and renders the
+  result with `ScrollView` + `map` (`key={product.id}`) in a 2-column grid, plus an item count.
+- **ADD** shows a product-specific `Alert` saying the cart is coming soon. There is no cart state,
+  counter or storage.
+- Unknown category IDs still show "Category not found".
+
+TypeScript models:
+
+```ts
+type Category = { id: string; name: string; image: string };
+type Product = {
+  id: string;
+  categoryId: string; // → Category.id
+  name: string;
+  price: number;
+  quantity: string;
+  image: string;
+};
+```
