@@ -40,3 +40,27 @@ Scan the QR code with Expo Go, or press `a` / `i` for an Android emulator / iOS 
 - Home renders the grid with `categories.map(...)` using `key={category.id}`, in 2 columns via
   `flexWrap: 'wrap'`.
 - Tapping a card shows an `Alert` with that category's name (navigation comes in A3).
+
+### Assignment 3 — Category navigation (tag: `assignment-3`)
+
+- `src/app/_layout.tsx` is the root **Stack**. The tab screens moved into the `(tabs)` group, and
+  `src/app/(tabs)/_layout.tsx` reuses the existing native tab navigator (Home + Explore).
+- `src/app/category/[id].tsx` is a single **dynamic route** for every category; there are no
+  separate screen files per category.
+- Home uses `useRouter()` and, on a card tap, calls
+  `router.push({ pathname: '/category/[id]', params: { id: category.id } })` (replacing the A2 alert).
+- The category screen reads `id` with a typed `useLocalSearchParams<{ id: string }>()` and looks it up
+  with `categories.find(item => item.id === id)`.
+- It shows the category image, name, ID and a "Products coming next" placeholder. The header title
+  is set with `<Stack.Screen options={{ title: category?.name ?? 'Category' }} />`.
+- An unknown ID (e.g. `/category/999`) shows "Category not found" with a Back to Home button, without
+  crashing. The Stack's back button returns to Home.
+
+Navigation flow:
+
+```text
+Root Stack
+ ├─ (tabs)            ← native tabs: Home (index) | Explore
+ │    └─ Home ── tap category card ──▶ router.push('/category/[id]')
+ └─ category/[id]     ← pushed on the Stack, back returns to Home
+```
