@@ -2,23 +2,50 @@
 
 CampusStore is a mobile campus-essentials browsing app built with Expo, Expo Router and TypeScript.
 Students can explore stationery, snacks, study gear, bottles and hostel room essentials.
-Categories come live from Supabase. It is a browsing app only — no checkout or cart.
+All categories and products come live from Supabase, so the shop can update the catalogue without an
+app release. It is a browsing app only — no checkout or cart.
 
-## Run
+## Setup
+
+1. Create your own Supabase project.
+2. In its SQL Editor, run these files from `database/` in order: `schema.sql` (once), `schema_tests.sql`,
+   `seed.sql`, `permissions.sql`. Use `queries.sql` for the exercises.
+3. In the project's Data API settings, make sure the API is on and `category` and `products` are exposed.
+4. Create `.env` and fill in the project URL and **publishable** key:
 
 ```bash
 npm install
-cp .env.example .env   # then fill in your Supabase URL and publishable key
+cp .env.example .env
 npx expo start --clear
 ```
 
+| Variable | Value |
+|---|---|
+| `EXPO_PUBLIC_SUPABASE_URL` | `https://<project-ref>.supabase.co` |
+| `EXPO_PUBLIC_SUPABASE_KEY` | the publishable key, never a secret/service-role key |
+
 Scan the QR code with Expo Go, or press `a` / `i` for an Android emulator / iOS simulator.
+
+## Architecture
+
+```text
+Home ──────────── select category ───────────────┐
+                                                 ├─▶ utils/supabase.ts ─▶ Data API ─▶ grants ─▶ RLS ─▶ PostgreSQL
+category/[id] ─── select category + products ────┘      (publishable key)
+```
+
+**Schema:** one `category` has many `products` (`products.category_id → category.id`, delete restricted).
+
+**Security:** the app uses the public `anon` role. It has `SELECT` only, and RLS policies allow reading
+the public catalogue. Inserts, updates and deletes are denied. ADD never contacts the database.
 
 ## Screenshots
 
 | Home(1) | Home(2) | Category (FlatList) | Empty category | Category not found |
 |---|---|---|---|---|
 | ![Home](screenshots/1a.jpeg) | ![Home](screenshots/1b.jpeg) | ![Category](screenshots/2.jpeg) | ![Empty](screenshots/3.jpeg) | ![Not found](screenshots/4.jpeg) |
+
+These screenshots are from the A5 local catalogue.
 
 ## Navigation flow
 
@@ -29,6 +56,8 @@ Root Stack (src/app/_layout.tsx)
  │    │     └─ tap category ─▶ router.push({ pathname: '/category/[id]', params: { id } })
  │    └─ Explore (explore.tsx)
  └─ category/[id]  (src/app/category/[id].tsx)
+       ├─ waiting for Supabase    → loading indicator
+       ├─ request or setup error  → "Couldn't load this category" + Back to Home
        ├─ valid id, has products  → 2-column FlatList of ProductCards
        ├─ valid id, no products   → ListEmptyComponent ("No products here yet")
        └─ unknown id              → "Category not found" view + Back to Home
@@ -38,41 +67,52 @@ Root Stack (src/app/_layout.tsx)
 ## Folder tree
 
 ```text
+database/
+  schema.sql             tables, constraints, RLS on
+  schema_tests.sql       controlled constraint tests
+  seed.sql               6 categories, 18 products
+  queries.sql            SQL exercises
+  permissions.sql        grants and RLS policies
+postman/
+  CampusStore.postman_collection.json
+utils/
+  supabase.ts            shared client + configuration check
 src/
   app/
     _layout.tsx          root Stack
     (tabs)/
       _layout.tsx        native tabs (Home, Explore)
-      index.tsx          Home: header, controlled search, category grid
+      index.tsx          Home: header, search preview, live category grid
       explore.tsx        Explore tab
     category/
-      [id].tsx           dynamic category screen (FlatList)
+      [id].tsx           live category screen (FlatList)
   components/
     CategoryCard.tsx     reusable category card (onPress callback)
     ProductCard.tsx      reusable product card (onAdd callback)
-  data/
-    categories.ts        Category type + 6 categories
-    products.ts          Product type + 15 products
+  types/
+    category.ts          Category type + toCategory
+    product.ts           Product type + toProduct
+.env.example             blank placeholders
 ```
 
 ## TypeScript models
 
 ```ts
-// src/data/categories.ts
+// src/types/category.ts
 export type Category = {
   id: string;
   name: string;
   image: string;
 };
 
-// src/data/products.ts
+// src/types/product.ts
 export type Product = {
   id: string;
-  categoryId: string; // → Category.id
   name: string;
-  price: number;      // number in data, ₹ added in the UI
-  quantity: string;   // pack size, e.g. "Pack of 5"
   image: string;
+  category_id: string; // → Category.id
+  quantity: string;    // pack size, e.g. "Pack of 5"
+  price: number;       // ₹ added in the UI
 };
 ```
 
@@ -85,7 +125,7 @@ export type Product = {
 | 3 | Clear search | Tap **Clear** | Input empties; Clear and preview disappear |
 | 4 | Whitespace only | Type spaces | Clear appears, preview does not (query is trimmed) |
 | 5 | Category routing | Tap each of the 6 cards | Correct header title and products for each |
-| 6 | Filtering | Open Stationery, then Snacks | Each shows only its own 3 products |
+| 6 | Filtering | Open Stationery, then Snacks | Each shows only its own products |
 | 7 | Two-column grid | Open any stocked category | 2 cards per row, title + item count in header |
 | 8 | ADD placeholder | Tap ADD on a product | Alert names that product; no cart/counter |
 | 9 | Valid empty category | Open **Lab & Workshop Gear** | "No products here yet" (empty state) |
@@ -93,6 +133,13 @@ export type Product = {
 | 11 | Back navigation | Press header back / Back to Home | Returns to Home with tabs visible |
 | 12 | Tabs | Switch Home ↔ Explore | Both tabs work |
 | 13 | Image fallback | Turn off network, open a category | Cards show a letter instead of a broken image |
+| 14 | Live update | Change a product's name, price or image in Supabase, reopen its category | New values appear |
+| 15 | New product | Insert a product in Table Editor, reopen its category | It appears and the count goes up |
+| 16 | Odd count | Open Stationery (5 products) | Last card keeps its width; header says 5, not 6 |
+| 17 | Request failure | Turn off the network, open a category | "Couldn't load this category", not the empty message |
+| 18 | Missing setup | Blank a value in `.env`, restart Expo | Readable setup message, no crash |
+| 19 | Non-numeric ID | Open `/category/abc` | "Category not found" |
+| 20 | Guest write | Postman request 5 | 401/403 with code `42501`; price unchanged |
 
 To open an invalid ID in Expo Go: `exp://<your-ip>:8081/--/category/999`.
 
@@ -307,3 +354,21 @@ Access to a row passes through three separate checks:
 | Missing configuration | Blank a value in `.env`, restart Expo | Readable setup message |
 | Failed request | Turn off the network, reload | "Couldn't load categories" |
 | Empty catalogue | Temporarily use `.eq('id', -1)` in the Home query | "No categories yet" |
+
+### Assignment 10 — Live product catalogue (tag: `assignment-10`)
+
+- `src/app/category/[id].tsx` asks Supabase for only the rows it needs: `.eq('id', id).maybeSingle()` for the
+  category and `.eq('category_id', id)` for its products. `Promise.all` runs both at the same time.
+- The effect depends on `[id]`, so a new route ID fetches again. Old data is cleared first, and the cleanup
+  flag discards a slow response that belongs to the previous ID.
+- `loading`, `error`, `notFound` and `ready` are separate states. An empty category is `ready` with zero products.
+- `toProduct` converts IDs to strings and `price` to a number. `categoryId` is now `category_id` everywhere.
+- **Odd counts:** when the product count is odd, one invisible layout cell is added to the grid data so the
+  last card keeps its width. It is not a product and the header count ignores it.
+- `src/data/` is deleted. There are no local fallbacks.
+- ADD still shows only the product-specific alert.
+- `tsc --noEmit` passes, including a fix for an older type error in the web tab bar.
+
+**Known limitations:** images load from Unsplash and placehold.co, so they need internet access and can
+break if the host removes them; cards then show the first letter of the name. Screens fetch when they
+open, so a change made in Supabase appears after reopening the screen, not instantly.
