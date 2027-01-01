@@ -215,3 +215,41 @@ created_at                        price numeric(10,2), >= 0
 - `database/schema_tests.sql` checks the generated ID, null, duplicate, negative price, invalid
   category and delete rules, then removes its own test rows. Every row should say `PASS`.
 - The app is unchanged and still uses its local arrays.
+
+### Assignment 7 — Seed data and SQL queries (tag: `assignment-7`)
+
+- `database/seed.sql` inserts 6 categories and 18 products in one batch. Category IDs are resolved by
+  joining on the category name, so no ID is assumed.
+- Running the seed twice adds nothing: `on conflict ... do nothing` skips existing rows.
+- Images from `placehold.co` say "(temporary)" and stand in until a real photo is available.
+- **Manual insertion:** one more product is added by hand in Table Editor → `products` → Insert row.
+  It is deliberately not in `seed.sql`:
+
+| Column | Value |
+|---|---|
+| name | `Foldable Laundry Bag` |
+| quantity | `1 unit` |
+| price | `249` |
+| category_id | the ID of Hostel Room Essentials |
+| image | `https://placehold.co/300x300/DBEAFE/1E3A8A/png?text=Laundry+Bag%5Cn(temporary)` |
+
+- `database/queries.sql` contains the exercises. Expected results with all 19 products:
+
+| Query | Result |
+|---|---|
+| All categories / all products | 6 / 19 rows |
+| Products in Stationery | 5 rows |
+| Name contains `NOTE` (any case) | Spiral Ruled Notebook, Sticky Notes Cube |
+| Price below ₹100 | 9 rows, ₹20 to ₹99 |
+| Sorted by price | starts at Packaged Drinking Water ₹20, ends at Headphones ₹1299 |
+| Products joined to category names | 19 rows |
+| Targeted image update | 1 row: Colour Pencils Set |
+
+| Category | Products |
+|---|---:|
+| Stationery | 5 (odd) |
+| Snacks & Munchies | 4 |
+| Study Gear | 3 (odd) |
+| Bottles & Flasks | 3 (odd) |
+| Hostel Room Essentials | 4 |
+| Lab & Workshop Gear | 0 (empty on purpose) |
