@@ -1,0 +1,334 @@
+{
+  "info": {
+    "name": "CampusStore Data API (read-only)",
+    "description": "Set base_url and publishable_key as CURRENT values only, so they are never exported. Run the requests in order. Never use a secret or service-role key here.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. GET all categories",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"At least 5 categories\", () => pm.expect(rows.length).to.be.at.least(5));",
+              "// Use a real generated id in request 3.",
+              "const stationery = rows.find((row) => row.name === \"Stationery\");",
+              "pm.collectionVariables.set(\"category_id\", stationery.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/category?select=id,name,image&order=id.asc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "category"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,image"
+            },
+            {
+              "key": "order",
+              "value": "id.asc"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "2. GET all products",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"At least 15 products\", () => pm.expect(rows.length).to.be.at.least(15));",
+              "// Remember this row so the write test can send back its own price (a no-op).",
+              "pm.collectionVariables.set(\"product_id\", rows[0].id);",
+              "pm.collectionVariables.set(\"product_price\", rows[0].price);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?select=id,name,price,quantity,category_id&order=id.asc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price,quantity,category_id"
+            },
+            {
+              "key": "order",
+              "value": "id.asc"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "3. GET products by category",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"Has rows, all from the selected category\", () => {",
+              "  pm.expect(rows).to.not.be.empty;",
+              "  rows.forEach((row) => pm.expect(String(row.category_id)).to.eql(String(pm.collectionVariables.get(\"category_id\"))));",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?select=id,name,price,category_id&category_id=eq.{{category_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price,category_id"
+            },
+            {
+              "key": "category_id",
+              "value": "eq.{{category_id}}"
+            }
+          ]
+        },
+        "description": "category_id is saved by request 1."
+      }
+    },
+    {
+      "name": "4. GET products below 100, cheapest first",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "const prices = rows.map((row) => Number(row.price));",
+              "pm.test(\"Has rows, all below 100\", () => {",
+              "  pm.expect(prices).to.not.be.empty;",
+              "  prices.forEach((price) => pm.expect(price).to.be.below(100));",
+              "});",
+              "pm.test(\"Sorted by ascending price\", () => pm.expect(prices).to.eql([...prices].sort((a, b) => a - b)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?select=id,name,price&price=lt.100&order=price.asc",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            },
+            {
+              "key": "price",
+              "value": "lt.100"
+            },
+            {
+              "key": "order",
+              "value": "price.asc"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "5. PATCH price as guest (must be denied)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Write is denied (401/403)\", () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+              "pm.test(\"Postgres reports insufficient privilege\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?id=eq.{{product_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "eq.{{product_id}}"
+            }
+          ]
+        },
+        "description": "No-op: sends the product its existing price, so nothing changes even if permissions are wrong.",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"price\": {{product_price}} }"
+        }
+      }
+    },
+    {
+      "name": "6. GET the same product (unchanged)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "const rows = pm.response.json();",
+              "pm.test(\"Price is unchanged\", () => pm.expect(Number(rows[0].price)).to.eql(Number(pm.collectionVariables.get(\"product_price\"))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?select=id,name,price&id=eq.{{product_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            },
+            {
+              "key": "id",
+              "value": "eq.{{product_id}}"
+            }
+          ]
+        },
+        "description": ""
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": ""
+    },
+    {
+      "key": "publishable_key",
+      "value": ""
+    },
+    {
+      "key": "category_id",
+      "value": ""
+    },
+    {
+      "key": "product_id",
+      "value": ""
+    },
+    {
+      "key": "product_price",
+      "value": ""
+    }
+  ]
+}

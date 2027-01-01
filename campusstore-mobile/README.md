@@ -253,3 +253,34 @@ created_at                        price numeric(10,2), >= 0
 | Bottles & Flasks | 3 (odd) |
 | Hostel Room Essentials | 4 |
 | Lab & Workshop Gear | 0 (empty on purpose) |
+
+### Assignment 8 — Read-only Data API (tag: `assignment-8`)
+
+Access to a row passes through three separate checks:
+
+| Layer | Question it answers | CampusStore setting |
+|---|---|---|
+| Table exposure | Can the Data API see this table at all? | `public` schema, `category` and `products` only |
+| Grant (privilege) | Which operations may this role attempt? | `anon` and `authenticated`: `SELECT` only |
+| RLS policy | Which rows may that operation touch? | `SELECT` policy with `using (true)`: the catalogue is public |
+
+- `database/permissions.sql` removes every privilege from both client roles, grants back `SELECT`, creates
+  one `SELECT` policy per table, then prints the actual policies and privileges to verify them.
+- **Keys:** the publishable key only identifies the project and maps to the `anon` role, so it can ship
+  in the app; grants and RLS decide what it can do. The secret/service-role key bypasses RLS and the
+  database password gives direct database access. Anything inside a mobile bundle can be extracted, so
+  neither may ever be in the client.
+- A query that works in the SQL Editor does not prove API access, because the editor runs as a
+  privileged role. That is why the API is tested separately with the guest key.
+
+**Postman:** import `postman/CampusStore.postman_collection.json`, set the *current value* of `base_url`
+(`https://<project-ref>.supabase.co`) and `publishable_key`, then run the requests in order.
+
+| # | Request | Expected |
+|---|---|---|
+| 1 | GET all categories | 200, 6 rows |
+| 2 | GET all products | 200, 19 rows |
+| 3 | GET products where `category_id=eq.<Stationery id>` | 200, 5 rows, all from that category |
+| 4 | GET products where `price=lt.100`, `order=price.asc` | 200, 9 rows, cheapest first |
+| 5 | PATCH a product with its own price (no-op) | 401/403, code `42501` |
+| 6 | GET the same product | 200, price unchanged |
