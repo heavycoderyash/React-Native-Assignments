@@ -1,15 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
-import { categories, Category } from '@/data/categories';
+import { Category, toCategory } from '@/types/category';
+import { supabase, supabaseConfigError } from '@/utils/supabase';
 
 export default function HomeScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [loading, setLoading] = useState(supabase !== null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(supabaseConfigError);
+
+  // Empty dependency array: fetch once each time Home mounts.
+  useEffect(() => {
+    if (!supabase) return;
+    const client = supabase;
+    let isActive = true;
+
+    const loadCategories = async () => {
+      const { data, error } = await client
+        .from('category')
+        .select('id, name, image')
+        .order('id');
+
+      // Home was unmounted while waiting, so this response is no longer needed.
+      if (!isActive) return;
+
+      if (error) {
+        console.warn('Loading categories failed:', error.message);
+        setErrorMessage('The store could not be reached. Check your connection and Supabase settings, then reopen the app.');
+      } else {
+        setCategories(data.map(toCategory));
+      }
+      setLoading(false);
+    };
+
+    loadCategories();
+
+    return () => {
+      isActive = false;
+    };
+  }, []);
 
   const handleCategoryPress = (category: Category) => {
     router.push({ pathname: '/category/[id]', params: { id: category.id } });
@@ -77,11 +121,32 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        <View style={styles.grid}>
-          {categories.map((category) => (
-            <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
-          ))}
-        </View>
+        {loading ? (
+          <View style={styles.statusCard}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
+            <Text style={styles.statusText}>Loading categories...</Text>
+          </View>
+        ) : errorMessage ? (
+          <View style={[styles.statusCard, styles.errorCard]} accessibilityRole="alert">
+            <Text style={[styles.statusTitle, styles.errorTitle]}>
+              Couldn&apos;t load categories
+            </Text>
+            <Text style={styles.statusText}>{errorMessage}</Text>
+          </View>
+        ) : categories.length === 0 ? (
+          <View style={styles.statusCard}>
+            <Text style={styles.statusTitle}>No categories yet</Text>
+            <Text style={styles.statusText}>
+              The campus store hasn&apos;t added anything to the catalogue. Check back soon.
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.grid}>
+            {categories.map((category) => (
+              <CategoryCard key={category.id} category={category} onPress={handleCategoryPress} />
+            ))}
+          </View>
+        )}
 
         <View style={styles.infoCard}>
           <Text style={styles.infoTitle}>Exam week tip</Text>
@@ -92,7 +157,9 @@ export default function HomeScreen() {
 
         <View style={styles.infoRow}>
           <View style={styles.infoPill}>
-            <Text style={styles.infoPillValue}>{categories.length}</Text>
+            <Text style={styles.infoPillValue}>
+              {loading || errorMessage ? '–' : categories.length}
+            </Text>
             <Text style={styles.infoPillLabel}>Categories</Text>
           </View>
           <View style={styles.infoPill}>
@@ -228,6 +295,35 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     justifyContent: 'space-between',
     marginTop: 16,
+  },
+  statusCard: {
+    alignItems: 'center',
+    marginTop: 16,
+    paddingVertical: 28,
+    paddingHorizontal: 20,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  errorCard: {
+    borderColor: '#FCA5A5',
+    backgroundColor: '#FEF2F2',
+  },
+  statusTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.textDark,
+  },
+  errorTitle: {
+    color: '#B91C1C',
+  },
+  statusText: {
+    marginTop: 8,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: 'center',
+    color: COLORS.textMuted,
   },
   scroll: {
     flex: 1,

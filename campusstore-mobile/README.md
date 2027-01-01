@@ -2,13 +2,14 @@
 
 CampusStore is a mobile campus-essentials browsing app built with Expo, Expo Router and TypeScript.
 Students can explore stationery, snacks, study gear, bottles and hostel room essentials.
-It is a browsing interface only — no checkout, cart or backend.
+Categories come live from Supabase. It is a browsing app only — no checkout or cart.
 
 ## Run
 
 ```bash
 npm install
-npx expo start
+cp .env.example .env   # then fill in your Supabase URL and publishable key
+npx expo start --clear
 ```
 
 Scan the QR code with Expo Go, or press `a` / `i` for an Android emulator / iOS simulator.
@@ -284,3 +285,25 @@ Access to a row passes through three separate checks:
 | 4 | GET products where `price=lt.100`, `order=price.asc` | 200, 9 rows, cheapest first |
 | 5 | PATCH a product with its own price (no-op) | 401/403, code `42501` |
 | 6 | GET the same product | 200, price unchanged |
+
+### Assignment 9 — Live categories (tag: `assignment-9`)
+
+- `utils/supabase.ts` creates one shared client from `EXPO_PUBLIC_SUPABASE_URL` and
+  `EXPO_PUBLIC_SUPABASE_KEY`. If either is missing or invalid, it exports a readable
+  `supabaseConfigError` and Home displays it instead of crashing.
+- `.env` is ignored by Git; `.env.example` holds the blank placeholders. Expo reads `.env` at startup, so
+  restart it after a change.
+- `Category` moved to `src/types/category.ts`. `toCategory` converts the numeric database ID to a string,
+  because route params are always strings.
+- Home fetches `id, name, image` in a `useEffect` with an empty dependency array (once per mount). The
+  cleanup sets `isActive = false`, so a late response cannot update an unmounted screen.
+- Home has separate loading, error and empty states and never falls back to local arrays.
+- **Limitation at this milestone:** the category screen still uses the A5 local arrays. Their IDs (1–6)
+  match a fresh seed; if your database IDs differ, align `src/data/` with them. A10 removes this.
+
+| Scenario | How to check | Expected |
+|---|---|---|
+| Live data | Rename a category in Table Editor, reload the app | Home shows the new name |
+| Missing configuration | Blank a value in `.env`, restart Expo | Readable setup message |
+| Failed request | Turn off the network, reload | "Couldn't load categories" |
+| Empty catalogue | Temporarily use `.eq('id', -1)` in the Home query | "No categories yet" |

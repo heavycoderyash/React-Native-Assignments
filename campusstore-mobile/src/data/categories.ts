@@ -1,8 +1,6 @@
-export type Category = {
-  id: string;
-  name: string;
-  image: string;
-};
+// Temporary (until A10): only the category screen still reads this file.
+// The ids must match the category ids in Supabase.
+import { Category } from '@/types/category';
 
 export const categories: Category[] = [
   {
