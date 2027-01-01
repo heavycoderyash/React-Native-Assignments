@@ -190,3 +190,28 @@ type Product = {
 - ADD still only shows the product-specific alert; there is no cart.
 - README now documents the navigation flow, folder tree, TypeScript models, test scenarios and
   screenshots.
+
+### Assignment 6 — CampusStore database (tag: `assignment-6`)
+
+- `database/schema.sql` creates `public.category` and `public.products` in Supabase (PostgreSQL).
+- **One-to-many:** one category has many products, and each product belongs to exactly one category
+  through `products.category_id → category.id`.
+
+```text
+category                          products
+--------                          --------
+id  (PK, generated) ───────1:N──▶ category_id (FK, required)
+name (unique)                     id (PK, generated)
+image                             name, image, quantity (text)
+created_at                        price numeric(10,2), >= 0
+                                  created_at
+```
+
+- The foreign key uses `on delete restrict`, so a category that still has products cannot be deleted
+  and no product can be orphaned.
+- `price` is numeric so it can be compared, sorted and checked. `quantity` is text because it
+  describes a pack ("Pack of 5", "750 ml"); it is not a stock count.
+- RLS is enabled on both tables with no policies yet, so API clients cannot access any rows.
+- `database/schema_tests.sql` checks the generated ID, null, duplicate, negative price, invalid
+  category and delete rules, then removes its own test rows. Every row should say `PASS`.
+- The app is unchanged and still uses its local arrays.
