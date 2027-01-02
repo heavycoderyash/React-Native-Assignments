@@ -496,3 +496,23 @@ Repeat each case on a phone with your Supabase project for the demo.
 
 **Accessibility:** every cart button has a role and a label that names its product, count changes are
 announced, and quantity buttons are 40 px. Lists are keyed by product ID.
+
+### Assignment 16 — Signup and sign-in form (tag: `assignment-16`)
+
+- `src/app/signup.tsx` is one screen with two modes. Signup asks for full name, email, password and
+  confirmation; sign-in asks only for email and password. The Account button on Home opens it.
+- All inputs are controlled. Passwords are masked, and the email field uses the email keyboard without
+  auto-capitalization.
+- `utils/auth-form.ts` holds the validation rules as a pure function with unit tests:
+
+| Field | Signup | Sign-in |
+|---|---|---|
+| Full name | required after trimming | not shown |
+| Email | required after trimming, `name@site.tld` shape | same |
+| Password | at least 8 characters, never trimmed | required |
+| Confirm password | must match exactly | not shown |
+
+- Switching modes clears both passwords and all errors. Each error appears under its own field and is
+  announced to screen readers.
+- `KeyboardAvoidingView` and a `ScrollView` keep the submit button reachable while the keyboard is open.
+- A valid form only shows a local message here. Validation is not authentication.

@@ -78,6 +78,13 @@ export default function HomeScreen() {
             <Text style={styles.appName}>CampusStore</Text>
             <Text style={styles.tagline}>Ready for your next class</Text>
           </View>
+          <Pressable
+            style={({ pressed }) => [styles.accountButton, pressed && styles.accountPressed]}
+            onPress={() => router.navigate('/signup')}
+            accessibilityRole="button"
+            accessibilityLabel="Open your account">
+            <Text style={styles.accountText}>Account</Text>
+          </Pressable>
         </View>
 
         <View style={styles.locationRow}>
@@ -226,6 +233,22 @@ const styles = StyleSheet.create({
   },
   headerTextBlock: {
     flex: 1,
+  },
+  accountButton: {
+    height: 44,
+    justifyContent: 'center',
+    marginLeft: 10,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    backgroundColor: 'rgba(255,255,255,0.16)',
+  },
+  accountPressed: {
+    opacity: 0.7,
+  },
+  accountText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
   appName: {
     fontSize: 26,
