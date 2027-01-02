@@ -516,3 +516,17 @@ announced, and quantity buttons are 40 px. Lists are keyed by product ID.
   announced to screen readers.
 - `KeyboardAvoidingView` and a `ScrollView` keep the submit button reachable while the keyboard is open.
 - A valid form only shows a local message here. Validation is not authentication.
+
+### Assignment 17 — Supabase Auth (tag: `assignment-17`)
+
+- Signup calls `supabase.auth.signUp` with the name in `options.data.full_name`; sign-in calls
+  `signInWithPassword`. Passwords go only to Supabase Auth, never to our tables, logs or storage.
+- **User is not session.** `data.user` says an account exists. `data.session` holds the tokens that prove
+  somebody signed in. Only a session opens `/profile`; otherwise the form explains that the email must be
+  confirmed first.
+- While a request is pending, the inputs are locked, the button shows progress, and a ref blocks repeated taps
+  straight away. If the student goes back before the reply, they are not pulled to another screen.
+- `utils/auth-errors.ts` turns error codes into short messages and never shows raw server text.
+- Passwords are cleared after a successful reply.
+- **Classroom setup:** in a separate development project, turn off "Confirm email" for the Email provider
+  in the Supabase Auth settings to get a session immediately. Keep it on in any real project.

@@ -24,6 +24,6 @@ export const supabaseConfigError = getConfigError();
 export const supabase: SupabaseClient | null = supabaseConfigError
   ? null
   : createClient(url, key, {
-      // No sign-in yet, so there is no session to store or refresh.
+      // The session is kept in memory only, so it ends when the app closes (see A19).
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });

@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { Stack } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { Stack, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -13,15 +14,34 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import FormField from '@/components/FormField';
 import { AuthFormErrors, AuthFormValues, AuthMode, validateAuthForm } from '@/utils/auth-form';
+import { getAuthErrorMessage } from '@/utils/auth-errors';
+import { supabase, supabaseConfigError } from '@/utils/supabase';
+
+type Message = { kind: 'info' | 'error'; text: string };
 
 const EMPTY_FORM: AuthFormValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
 export default function SignupScreen() {
+  const router = useRouter();
   const headerHeight = useHeaderHeight();
   const [mode, setMode] = useState<AuthMode>('signup');
   const [values, setValues] = useState<AuthFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<AuthFormErrors>({});
-  const [message, setMessage] = useState<string | null>(null);
+  const [message, setMessage] = useState<Message | null>(
+    supabaseConfigError ? { kind: 'error', text: supabaseConfigError } : null,
+  );
+  const [submitting, setSubmitting] = useState(false);
+
+  // Refs change immediately, while state waits for the next render. That makes them
+  // safe for blocking a second tap and for checking whether the screen is still open.
+  const isSubmitting = useRef(false);
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   const isSignup = mode === 'signup';
   const title = isSignup ? 'Create Account' : 'Sign In';
@@ -41,14 +61,58 @@ export default function SignupScreen() {
     setMessage(null);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (isSubmitting.current) return;
     setMessage(null);
     const formErrors = validateAuthForm(mode, values);
     setErrors(formErrors);
     if (Object.keys(formErrors).length > 0) return;
 
-    // Local check only: nobody is signed in. Supabase Auth is connected in A17.
-    setMessage('The form is valid. Accounts are not connected yet.');
+    if (!supabase) {
+      setMessage({ kind: 'error', text: supabaseConfigError ?? 'Supabase is not configured.' });
+      return;
+    }
+
+    isSubmitting.current = true;
+    setSubmitting(true);
+    const email = values.email.trim();
+
+    try {
+      const { data, error } = isSignup
+        ? await supabase.auth.signUp({
+            email,
+            password: values.password,
+            options: { data: { full_name: values.fullName.trim() } },
+          })
+        : await supabase.auth.signInWithPassword({ email, password: values.password });
+
+      // The student went back while waiting: do not navigate away from where they are now.
+      if (!isMounted.current) return;
+
+      if (error) {
+        setMessage({ kind: 'error', text: getAuthErrorMessage(error) });
+        return;
+      }
+
+      setValues((current) => ({ ...current, password: '', confirmPassword: '' }));
+
+      // A user without a session is not signed in, so only a session opens the profile.
+      if (data.session) {
+        router.replace('/profile');
+      } else {
+        setMessage({
+          kind: 'info',
+          text: 'You are not signed in yet. Check your email to confirm the account, then sign in. If you registered before, sign in instead.',
+        });
+      }
+    } catch (error) {
+      if (isMounted.current) {
+        setMessage({ kind: 'error', text: getAuthErrorMessage(error) });
+      }
+    } finally {
+      isSubmitting.current = false;
+      if (isMounted.current) setSubmitting(false);
+    }
   };
 
   return (
@@ -73,6 +137,7 @@ export default function SignupScreen() {
               value={values.fullName}
               onChangeText={(text) => updateField('fullName', text)}
               error={errors.fullName}
+              editable={!submitting}
               autoCapitalize="words"
               autoComplete="name"
               textContentType="name"
@@ -83,6 +148,7 @@ export default function SignupScreen() {
             value={values.email}
             onChangeText={(text) => updateField('email', text)}
             error={errors.email}
+            editable={!submitting}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
@@ -94,6 +160,7 @@ export default function SignupScreen() {
             value={values.password}
             onChangeText={(text) => updateField('password', text)}
             error={errors.password}
+            editable={!submitting}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
@@ -106,6 +173,7 @@ export default function SignupScreen() {
               value={values.confirmPassword}
               onChangeText={(text) => updateField('confirmPassword', text)}
               error={errors.confirmPassword}
+              editable={!submitting}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
@@ -115,21 +183,32 @@ export default function SignupScreen() {
           )}
 
           {message && (
-            <View style={styles.messageCard} accessibilityRole="alert">
-              <Text style={styles.messageText}>{message}</Text>
+            <View
+              style={[styles.messageCard, message.kind === 'error' && styles.errorCard]}
+              accessibilityRole="alert">
+              <Text style={[styles.messageText, message.kind === 'error' && styles.errorText]}>
+                {message.text}
+              </Text>
             </View>
           )}
 
           <Pressable
-            style={({ pressed }) => [styles.submitButton, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.submitButton,
+              (pressed || submitting) && styles.pressed,
+            ]}
             onPress={handleSubmit}
-            accessibilityRole="button">
-            <Text style={styles.submitText}>{title}</Text>
+            disabled={submitting}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: submitting, busy: submitting }}>
+            {submitting && <ActivityIndicator color="#FFFFFF" style={styles.spinner} />}
+            <Text style={styles.submitText}>{submitting ? 'Please wait...' : title}</Text>
           </Pressable>
 
           <Pressable
             style={({ pressed }) => [styles.switchButton, pressed && styles.pressed]}
             onPress={toggleMode}
+            disabled={submitting}
             accessibilityRole="button">
             <Text style={styles.switchText}>
               {isSignup ? 'Already have an account? Sign in' : 'New to CampusStore? Create an account'}
@@ -182,13 +261,23 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: COLORS.primary,
   },
+  errorCard: {
+    backgroundColor: '#FEE2E2',
+  },
+  errorText: {
+    color: '#B91C1C',
+  },
   submitButton: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     height: 50,
     marginTop: 24,
     borderRadius: 12,
     backgroundColor: COLORS.primary,
+  },
+  spinner: {
+    marginRight: 10,
   },
   submitText: {
     fontSize: 16,
