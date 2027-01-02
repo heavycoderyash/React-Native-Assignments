@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addItem, countOf } from '../src/context/cart-operations.ts';
+import { addItem, countOf, decrementItem } from '../src/context/cart-operations.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
 
@@ -46,4 +46,20 @@ test('adding does not mutate the previous basket', () => {
 
 test('a product that was never added has count 0', () => {
   assert.equal(countOf([], '1'), 0);
+});
+
+test('ADD, plus, minus, minus goes 1, 2, 1, then the row is gone', () => {
+  let items = basket(notebook);
+  assert.equal(countOf(items, '1'), 1);
+  items = addItem(items, notebook);
+  assert.equal(countOf(items, '1'), 2);
+  items = decrementItem(items, '1');
+  assert.equal(countOf(items, '1'), 1);
+  items = decrementItem(items, '1');
+  assert.deepEqual(items, []);
+});
+
+test('decreasing an unknown id leaves every row unchanged', () => {
+  const items = basket(notebook, notebook, pen);
+  assert.deepEqual(decrementItem(items, 'does-not-exist'), items);
 });

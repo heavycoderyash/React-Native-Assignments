@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import QuantityControl from '@/components/QuantityControl';
 import { useCart } from '@/context/CartContext';
 import { Product } from '@/types/product';
 
@@ -9,7 +10,9 @@ type ProductCardProps = {
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
-  const { addToCart } = useCart();
+  const { addToCart, decrementQuantity, getProductCount } = useCart();
+  const count = getProductCount(product.id);
+
   // If the remote image fails (e.g. no network), show the first letter instead.
   const [imageFailed, setImageFailed] = useState(false);
 
@@ -37,13 +40,22 @@ export default function ProductCard({ product }: ProductCardProps) {
 
         <View style={styles.footer}>
           <Text style={styles.price}>₹{product.price}</Text>
-          <Pressable
-            style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
-            onPress={() => addToCart(product)}
-            accessibilityRole="button"
-            accessibilityLabel={`Add ${product.name}`}>
-            <Text style={styles.addButtonText}>ADD</Text>
-          </Pressable>
+          {count === 0 ? (
+            <Pressable
+              style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}
+              onPress={() => addToCart(product)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${product.name}`}>
+              <Text style={styles.addButtonText}>ADD</Text>
+            </Pressable>
+          ) : (
+            <QuantityControl
+              productName={product.name}
+              count={count}
+              onDecrease={() => decrementQuantity(product.id)}
+              onIncrease={() => addToCart(product)}
+            />
+          )}
         </View>
       </View>
     </View>
@@ -92,10 +104,9 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 10,
+    // Price above the button, so minus, count and plus also fit on narrow phones.
+    marginTop: 8,
+    gap: 8,
   },
   price: {
     fontSize: 16,
@@ -103,8 +114,9 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   addButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 14,
+    height: 40, // same height as QuantityControl, so the card does not jump
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: 8,
     borderWidth: 1.5,
     borderColor: '#1E3A8A',

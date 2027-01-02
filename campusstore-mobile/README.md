@@ -384,3 +384,13 @@ open, so a change made in Supabase appears after reopening the screen, not insta
   return new arrays. The provider calls them through functional `setCartItems` updates.
 - ADD on a product card now really adds the product. The category header shows a temporary cart test line.
 - `npm test` runs the basket rules with Node's built-in test runner (Node 22.18 or newer).
+
+### Assignment 12 — Quantity selector (tag: `assignment-12`)
+
+- A product card shows **ADD** when its cart count is zero, otherwise `−  count  +` (`QuantityControl`).
+- The count comes straight from `getProductCount(product.id)`. The card keeps no count of its own, so it
+  cannot disagree with the basket.
+- `decrementQuantity` reduces a row by one and filters it out at zero. An unknown ID changes nothing.
+- Every basket change is a functional update, so five fast taps on plus after ADD give 6.
+- Buttons are 40 px high with labels such as "Increase Pocket Calculator". The price sits above them, so
+  the card also fits on a 320 px wide phone.
