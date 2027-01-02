@@ -1,6 +1,12 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
 
-import { addItem, countOf, decrementItem, getTotals } from '@/context/cart-operations';
+import {
+  addItem,
+  countOf,
+  decrementItem,
+  getTotals,
+  removeItem,
+} from '@/context/cart-operations';
 import { CartItem } from '@/types/cart';
 import { Product } from '@/types/product';
 
@@ -10,6 +16,8 @@ type CartContextValue = {
   totalAmount: number; // rupees
   addToCart: (product: Product) => void;
   decrementQuantity: (productId: string) => void;
+  removeFromCart: (productId: string) => void;
+  clearCart: () => void;
   getProductCount: (productId: string) => number;
 };
 
@@ -28,6 +36,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
     setCartItems((current) => decrementItem(current, productId));
   };
 
+  const removeFromCart = (productId: string) => {
+    setCartItems((current) => removeItem(current, productId));
+  };
+
+  const clearCart = () => setCartItems([]);
+
   const getProductCount = (productId: string) => countOf(cartItems, productId);
 
   // Derived from cartItems, so there is no second state to keep in sync.
@@ -41,6 +55,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         totalAmount,
         addToCart,
         decrementQuantity,
+        removeFromCart,
+        clearCart,
         getProductCount,
       }}>
       {children}

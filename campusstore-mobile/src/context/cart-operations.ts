@@ -32,3 +32,8 @@ export function getTotals(items: CartItem[]) {
     totalAmount: items.reduce((sum, item) => sum + item.product.price * item.count, 0),
   };
 }
+
+// Removes the whole row, whatever its count.
+export function removeItem(items: CartItem[], productId: string): CartItem[] {
+  return items.filter((item) => item.product.id !== productId);
+}

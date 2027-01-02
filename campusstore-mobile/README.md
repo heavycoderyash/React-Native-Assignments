@@ -404,3 +404,13 @@ open, so a change made in Supabase appears after reopening the screen, not insta
 - The bar sits after the scrolling list instead of on top of it, so the last product stays reachable. On
   iOS, Home adds the tab bar's inset below it; Android already ends the screen above the tab bar.
 - `utils/format.ts` formats every price with two decimals.
+
+### Assignment 14 — Cart screen (tag: `assignment-14`)
+
+- `/cart` is a FlatList of `CartRow`s keyed by product ID: image, name, pack size, unit price, count and
+  line total. Plus and minus reuse the same context actions as the product cards.
+- `removeFromCart(productId)` drops one whole row and `clearCart()` empties the basket. Clear Cart asks for
+  confirmation in the footer first; Cancel changes nothing.
+- The footer shows the same derived `totalItems` and `totalAmount` as the floating bar.
+- When the last product goes, the footer disappears and "Your cart is empty" appears with Start Shopping,
+  which returns to Home. There is no checkout button.

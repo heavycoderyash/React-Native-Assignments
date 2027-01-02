@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addItem, countOf, decrementItem, getTotals } from '../src/context/cart-operations.ts';
+import { addItem, countOf, decrementItem, getTotals, removeItem } from '../src/context/cart-operations.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
 import { formatRupees } from '../utils/format.ts';
@@ -78,4 +78,16 @@ test('two ₹50 notebooks and a ₹30 pen are 3 items and ₹130.00', () => {
 
 test('an empty basket has zero totals', () => {
   assert.deepEqual(getTotals([]), { totalItems: 0, totalAmount: 0 });
+});
+
+test('₹80 × 2 and ₹25 × 3 are 5 units in 2 rows, ₹235.00; removing one leaves ₹75.00', () => {
+  const lamp = product('3', 'Lamp', 80);
+  const snack = product('4', 'Snack', 25);
+  const items = basket(lamp, lamp, snack, snack, snack);
+  assert.equal(items.length, 2);
+  assert.deepEqual(getTotals(items), { totalItems: 5, totalAmount: 235 });
+
+  const remaining = removeItem(items, '3');
+  assert.deepEqual(remaining, [items[1]]);
+  assert.equal(getTotals(remaining).totalAmount, 75);
 });
