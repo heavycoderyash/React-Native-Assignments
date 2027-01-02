@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "CampusStore Data API (read-only)",
-    "description": "Set base_url and publishable_key as CURRENT values only, so they are never exported. Run the requests in order. Never use a secret or service-role key here.",
+    "description": "Set base_url, publishable_key, test_email and test_password as CURRENT values only, so they are never exported. Run the requests in order. Never use a secret or service-role key here.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -307,6 +307,203 @@
         },
         "description": ""
       }
+    },
+    {
+      "name": "7. Sign in as a test student",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "// Kept only as a current value, and removed again by request 10.",
+              "pm.collectionVariables.set(\"access_token\", pm.response.json().access_token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "v1",
+            "token"
+          ],
+          "query": [
+            {
+              "key": "grant_type",
+              "value": "password"
+            }
+          ]
+        },
+        "description": "Use a disposable test account. Redact this response in screenshots: it contains tokens.",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"email\": \"{{test_email}}\", \"password\": \"{{test_password}}\" }"
+        }
+      }
+    },
+    {
+      "name": "8. GET products while signed in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status is 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"At least 15 products\", () => pm.expect(pm.response.json().length).to.be.at.least(15));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?select=id,name,price",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "select",
+              "value": "id,name,price"
+            }
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "9. PATCH price while signed in (must be denied)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Write is denied (401/403)\", () => pm.expect(pm.response.code).to.be.oneOf([401, 403]));",
+              "pm.test(\"Postgres reports insufficient privilege\", () => pm.expect(pm.response.json().code).to.eql(\"42501\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/rest/v1/products?id=eq.{{product_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "rest",
+            "v1",
+            "products"
+          ],
+          "query": [
+            {
+              "key": "id",
+              "value": "eq.{{product_id}}"
+            }
+          ]
+        },
+        "description": "No-op: sends the existing price.",
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"price\": {{product_price}} }"
+        }
+      }
+    },
+    {
+      "name": "10. Sign out",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Signed out\", () => pm.response.to.have.status(204));",
+              "pm.collectionVariables.unset(\"access_token\");"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "apikey",
+            "value": "{{publishable_key}}"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/v1/logout?scope=local",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "v1",
+            "logout"
+          ],
+          "query": [
+            {
+              "key": "scope",
+              "value": "local"
+            }
+          ]
+        },
+        "description": ""
+      }
     }
   ],
   "variable": [
@@ -328,6 +525,18 @@
     },
     {
       "key": "product_price",
+      "value": ""
+    },
+    {
+      "key": "test_email",
+      "value": ""
+    },
+    {
+      "key": "test_password",
+      "value": ""
+    },
+    {
+      "key": "access_token",
       "value": ""
     }
   ]

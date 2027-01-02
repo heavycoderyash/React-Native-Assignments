@@ -3,7 +3,8 @@
 CampusStore is a mobile campus-essentials browsing app built with Expo, Expo Router and TypeScript.
 Students can explore stationery, snacks, study gear, bottles and hostel room essentials.
 All categories and products come live from Supabase, so the shop can update the catalogue without an
-app release. Students can add products to a shared in-memory cart. There is no checkout.
+app release. Anyone can browse and fill a cart without an account. Students can also sign up, sign in and
+see their profile. There is no checkout, order or payment.
 
 ## Setup
 
@@ -11,7 +12,9 @@ app release. Students can add products to a shared in-memory cart. There is no c
 2. In its SQL Editor, run these files from `database/` in order: `schema.sql` (once), `schema_tests.sql`,
    `seed.sql`, `permissions.sql`. Use `queries.sql` for the exercises.
 3. In the project's Data API settings, make sure the API is on and `category` and `products` are exposed.
-4. Create `.env` and fill in the project URL and **publishable** key:
+4. In the Supabase Auth settings, keep the Email provider on. For a classroom development project only, turn
+   off "Confirm email" so that signup gives a session immediately.
+5. Create `.env` and fill in the project URL and **publishable** key:
 
 ```bash
 npm install
@@ -29,15 +32,40 @@ Scan the QR code with Expo Go, or press `a` / `i` for an Android emulator / iOS 
 ## Architecture
 
 ```text
-Home ──────────── select category ───────────────┐
-                                                 ├─▶ utils/supabase.ts ─▶ Data API ─▶ grants ─▶ RLS ─▶ PostgreSQL
-category/[id] ─── select category + products ────┘      (publishable key)
+RootLayout
+ └─ CartProvider ─────────── basket (React state)
+     ├─ AuthLifecycle ────── token refresh; empties the basket when a session ends or the user changes
+     └─ Stack
+         ├─ Home, category/[id] ──▶ Data API ─▶ grants ─▶ RLS ─▶ PostgreSQL
+         ├─ cart ─────────────────▶ basket only, no network
+         └─ signup, profile ──────▶ Supabase Auth ─▶ session saved by the SDK
 ```
+
+Everything that talks to Supabase uses the one client in `utils/supabase.ts` with the publishable key.
 
 **Schema:** one `category` has many `products` (`products.category_id → category.id`, delete restricted).
 
-**Security:** the app uses the public `anon` role. It has `SELECT` only, and RLS policies allow reading
-the public catalogue. Inserts, updates and deletes are denied. The cart never contacts the database.
+**Security**
+
+- Guests use the `anon` role and signed-in students use `authenticated`. Both have `SELECT` only on the two
+  catalogue tables, and RLS policies allow reading them. Inserts, updates and deletes are denied.
+- Route guards and `user_metadata` are for the interface. They never decide what data a user may access.
+- `.env`, passwords, tokens and secret keys are never committed.
+
+## Authentication flow
+
+```text
+          Account button
+               ▼
+  ┌──────▶ /profile ── no session ──▶ /signup ── valid form ──▶ Supabase Auth
+  │            │                         ▲                          │
+  │      session confirmed               │              ┌───────────┼───────────────┐
+  │      by the server                   │           session    no session        error
+  │            ▼                         │              │           │               │
+  │      profile details ── Log Out ─────┘              │     "confirm your    message, stay
+  │                      (basket emptied)               │      email" message   on the form
+  └─────────────────────────────────────────────────────┘
+```
 
 ## Cart
 
@@ -67,8 +95,8 @@ RootLayout
 **Derived, never stored:** `totalItems` = sum of counts, `totalAmount` = sum of price × count.
 
 **Why it resets:** the basket lives in React state, which is memory only. Navigation keeps it because the
-provider stays mounted; closing or reloading the app destroys it. Nothing is written to the phone or to
-Supabase at this stage.
+provider stays mounted; closing or reloading the app destroys it. It is also emptied on logout and when a different student signs in. Nothing is written to the phone or to
+Supabase.
 
 **Limitation:** a row keeps the product details from its last add. If a price changes in Supabase, the cart
 shows the new one after the product is added again from its reloaded category.
@@ -92,6 +120,11 @@ Root Stack (src/app/_layout.tsx)
  ├─ cart  (src/app/cart.tsx)  opened from FloatingCartBar
  │     ├─ has rows → cart list, total, Clear Cart
  │     └─ empty    → "Your cart is empty" + Start Shopping (Home)
+ ├─ profile  (src/app/profile.tsx)  opened from the Account button
+ │     ├─ confirmed session → details, Continue Shopping, Log Out
+ │     ├─ no session        → replaced by signup
+ │     └─ offline / expired → Retry / Sign In
+ ├─ signup  (src/app/signup.tsx)  signup and sign-in modes; replaced by profile on success
  └─ category/[id]  (src/app/category/[id].tsx)
        ├─ waiting for Supabase    → loading indicator
        ├─ request or setup error  → "Couldn't load this category" + Back to Home
@@ -115,8 +148,10 @@ postman/
 utils/
   supabase.ts            shared client + configuration check
   format.ts              rupee formatting
-tests/
-  cart.test.ts           basket rules (npm test)
+  auth-form.ts           signup and sign-in validation rules
+  auth-errors.ts         friendly messages for auth failures
+  profile.ts             profile details, initials, join date
+tests/                   unit tests for the cart, form, errors and profile (npm test)
 src/
   app/
     _layout.tsx          root Stack
@@ -127,12 +162,16 @@ src/
     category/
       [id].tsx           live category screen (FlatList)
     cart.tsx             cart screen
+    signup.tsx           signup and sign-in form
+    profile.tsx          protected profile and logout
   components/
     CategoryCard.tsx     reusable category card (onPress callback)
     ProductCard.tsx      reusable product card (ADD or quantity)
     QuantityControl.tsx  minus, count, plus
     FloatingCartBar.tsx  item count, total, View Cart
     CartRow.tsx          one row of the cart screen
+    FormField.tsx        labelled input with its error
+    AuthLifecycle.tsx    token refresh and basket cleanup
   context/
     CartContext.tsx      CartProvider + useCart
     cart-operations.ts   pure basket rules and totals
@@ -381,6 +420,16 @@ Access to a row passes through three separate checks:
 | 5 | PATCH a product with its own price (no-op) | 401/403, code `42501` |
 | 6 | GET the same product | 200, price unchanged |
 
+Requests 7–10 (added in A20) repeat the checks as a signed-in student. Set `test_email` and `test_password`
+to a disposable account as *current values*, and redact the tokens in request 7 before sharing a screenshot.
+
+| # | Request | Expected |
+|---|---|---|
+| 7 | Sign in | 200 |
+| 8 | GET products while signed in | 200, all products |
+| 9 | PATCH a product while signed in (no-op) | 401/403, code `42501` |
+| 10 | Sign out | 204 |
+
 ### Assignment 9 — Live categories (tag: `assignment-9`)
 
 - `utils/supabase.ts` creates one shared client from `EXPO_PUBLIC_SUPABASE_URL` and
@@ -581,3 +630,53 @@ getUser (server check) ─ ok ──────▶ show name, email, initials, 
 
 - **Not production security:** AsyncStorage is not encrypted. A real release would need encrypted
   storage and a security review.
+
+### Assignment 20 — Integrated milestone (tag: `assignment-20`)
+
+**Bug found and fixed:** a student could inherit another student's basket.
+
+- Reproduce in A19: sign in as A with items in the cart, open the `/signup` deep link while the app is still
+  running, and sign in as B. B sees A's basket.
+- Cause: the basket was emptied only on `SIGNED_OUT`, and switching accounts directly never sends that event.
+- Fix: `AuthLifecycle` remembers the last user ID and empties the basket when it changes. A guest's basket is
+  still kept when they sign in.
+
+**Test matrix.** "Automated" results were observed in Chrome against a local test API with the seed data, and
+SQL results on a local PostgreSQL. They do not replace the phone column, which must be filled in with your own
+Supabase project.
+
+| # | Case | Expected | Automated | Phone |
+|---|---|---|---|---|
+| 1 | Guest browses, adds and edits a basket | Works without an account; totals agree everywhere | Pass | |
+| 2 | Guest opens Account | Signup screen, no profile details | Pass | |
+| 3 | Sign up with an immediate session | Profile shows that account; basket kept | Pass | |
+| 4 | Signup without a session | Message to confirm the email, no profile | Pass | |
+| 5 | Wrong password / existing email | Clear message, stays on the form | Pass | |
+| 6 | Repeated taps while pending | One request is sent | Pass | |
+| 7 | Go back while signing in | Student stays where they went | Pass | |
+| 8 | Auth request offline | "Server could not be reached", no navigation | Pass | |
+| 9 | Profile offline, then Retry | Error first, profile after Retry | Pass | |
+| 10 | Session rejected by the server | "Please sign in again", no details | Pass | |
+| 11 | Close and reopen while signed in | Still signed in; cart empty | Pass (browser reload) | |
+| 12 | Log out, then Back and deep link | No profile details, basket empty | Pass | |
+| 13 | Log out when the server fails | Logged out here, with an honest notice | Pass | |
+| 14 | Logout fails on the device | Error shown, still on the profile | Pass | |
+| 15 | A logs out, B signs in | Only B's details | Pass | |
+| 16 | B signs in without A logging out | Only B's details, basket empty | Pass | |
+| 17 | Missing `.env` values | Readable message on Home, category, signup and profile | Pass | |
+| 18 | Catalogue offline / unknown category | Two different messages | Pass | |
+| 19 | `anon` and `authenticated` read and write | Reads work; writes fail with `42501` | Pass (SQL) | |
+| 20 | `npm test`, `npx tsc --noEmit` | No failures | Pass | n/a |
+
+Only a phone can check: AsyncStorage persistence, token refresh after returning to the app, the keyboard on
+the form, and the cart bar above the tab bar.
+
+**Known limitations**
+
+- The basket is not saved, and there is no checkout, order history or payment.
+- No password reset, email verification screen or profile editing.
+- AsyncStorage is not encrypted, so this is a classroom setup and not production session security.
+- Product images depend on external hosts.
+
+**Final demo (60–90 seconds):** browse as a guest → add from two categories → edit the cart → Account → sign
+up → profile → Continue Shopping (basket still there) → Account → Log Out → basket empty, catalogue still works.
