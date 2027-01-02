@@ -1,0 +1,49 @@
+/// <reference types="node" />
+// Run with: npm test
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { addItem, countOf } from '../src/context/cart-operations.ts';
+import type { CartItem } from '../src/types/cart.ts';
+import type { Product } from '../src/types/product.ts';
+
+const product = (id: string, name: string, price: number): Product => ({
+  id,
+  name,
+  price,
+  image: 'https://example.com/image.png',
+  category_id: '1',
+  quantity: '1 unit',
+});
+
+const notebook = product('1', 'Notebook', 50);
+const pen = product('2', 'Pen', 30);
+
+// Builds a basket by adding each product in order.
+const basket = (...products: Product[]) => products.reduce(addItem, [] as CartItem[]);
+
+test('adding the same product twice gives one row with count 2', () => {
+  const items = basket(notebook, notebook);
+  assert.equal(items.length, 1);
+  assert.equal(countOf(items, '1'), 2);
+});
+
+test('same name with a different id gives two independent rows', () => {
+  const items = basket(notebook, product('9', 'Notebook', 50), notebook);
+  assert.equal(items.length, 2);
+  assert.equal(countOf(items, '1'), 2);
+  assert.equal(countOf(items, '9'), 1);
+});
+
+test('adding does not mutate the previous basket', () => {
+  const before = basket(notebook, pen);
+  const snapshot = structuredClone(before);
+  const after = addItem(before, notebook);
+  assert.deepEqual(before, snapshot);
+  assert.notEqual(after, before);
+  assert.equal(after[1], before[1]); // the untouched row is reused
+});
+
+test('a product that was never added has count 0', () => {
+  assert.equal(countOf([], '1'), 0);
+});

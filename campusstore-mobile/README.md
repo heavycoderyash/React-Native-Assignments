@@ -3,7 +3,7 @@
 CampusStore is a mobile campus-essentials browsing app built with Expo, Expo Router and TypeScript.
 Students can explore stationery, snacks, study gear, bottles and hostel room essentials.
 All categories and products come live from Supabase, so the shop can update the catalogue without an
-app release. It is a browsing app only — no checkout or cart.
+app release. Students can add products to a shared in-memory cart. There is no checkout.
 
 ## Setup
 
@@ -37,7 +37,7 @@ category/[id] ─── select category + products ────┘      (publish
 **Schema:** one `category` has many `products` (`products.category_id → category.id`, delete restricted).
 
 **Security:** the app uses the public `anon` role. It has `SELECT` only, and RLS policies allow reading
-the public catalogue. Inserts, updates and deletes are denied. ADD never contacts the database.
+the public catalogue. Inserts, updates and deletes are denied. The cart never contacts the database.
 
 ## Screenshots
 
@@ -127,7 +127,7 @@ export type Product = {
 | 5 | Category routing | Tap each of the 6 cards | Correct header title and products for each |
 | 6 | Filtering | Open Stationery, then Snacks | Each shows only its own products |
 | 7 | Two-column grid | Open any stocked category | 2 cards per row, title + item count in header |
-| 8 | ADD placeholder | Tap ADD on a product | Alert names that product; no cart/counter |
+| 8 | ADD | Tap ADD on a product | The product joins the shared cart |
 | 9 | Valid empty category | Open **Lab & Workshop Gear** | "No products here yet" (empty state) |
 | 10 | Invalid category | Open `/category/999` | "Category not found" view (different from #9) |
 | 11 | Back navigation | Press header back / Back to Home | Returns to Home with tabs visible |
@@ -372,3 +372,15 @@ Access to a row passes through three separate checks:
 **Known limitations:** images load from Unsplash and placehold.co, so they need internet access and can
 break if the host removes them; cards then show the first letter of the name. Screens fetch when they
 open, so a change made in Supabase appears after reopening the screen, not instantly.
+
+### Assignment 11 — Shared cart foundation (tag: `assignment-11`)
+
+- `src/types/cart.ts` defines `CartItem = { product, count }`. `count` is the number of units selected;
+  `product.quantity` is the pack size ("500 ml") and never changes.
+- `src/context/CartContext.tsx` holds the basket. `CartProvider` wraps the root Stack once, so the basket
+  belongs to the whole app. A provider inside the category screen would reset on every visit.
+- `useCart()` is the only way screens reach the basket; it throws a clear error outside the provider.
+- `src/context/cart-operations.ts` holds the basket rules as pure functions. They match by `product.id` and
+  return new arrays. The provider calls them through functional `setCartItems` updates.
+- ADD on a product card now really adds the product. The category header shows a temporary cart test line.
+- `npm test` runs the basket rules with Node's built-in test runner (Node 22.18 or newer).
