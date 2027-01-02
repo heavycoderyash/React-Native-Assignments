@@ -1,4 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 
 // Expo replaces these at build time, so each name must be written out in full.
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
@@ -24,6 +26,12 @@ export const supabaseConfigError = getConfigError();
 export const supabase: SupabaseClient | null = supabaseConfigError
   ? null
   : createClient(url, key, {
-      // The session is kept in memory only, so it ends when the app closes (see A19).
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      auth: {
+        // Phones have no localStorage, so the SDK saves the session in AsyncStorage there.
+        // On web the SDK uses its own default.
+        ...(Platform.OS !== 'web' && { storage: AsyncStorage }),
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false, // no email links or social login open this app
+      },
     });

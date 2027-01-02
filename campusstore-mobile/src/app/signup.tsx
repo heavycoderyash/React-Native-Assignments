@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import {
   ActivityIndicator,
@@ -19,16 +19,25 @@ import { supabase, supabaseConfigError } from '@/utils/supabase';
 
 type Message = { kind: 'info' | 'error'; text: string };
 
+// Shown when logout worked on this device but the server could not confirm it.
+const LOGOUT_NOTICE =
+  'You are logged out on this device, but the server could not be reached to finish closing the session.';
+
 const EMPTY_FORM: AuthFormValues = { fullName: '', email: '', password: '', confirmPassword: '' };
 
 export default function SignupScreen() {
   const router = useRouter();
+  const { notice } = useLocalSearchParams<{ notice?: string }>();
   const headerHeight = useHeaderHeight();
   const [mode, setMode] = useState<AuthMode>('signup');
   const [values, setValues] = useState<AuthFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<AuthFormErrors>({});
   const [message, setMessage] = useState<Message | null>(
-    supabaseConfigError ? { kind: 'error', text: supabaseConfigError } : null,
+    supabaseConfigError
+      ? { kind: 'error', text: supabaseConfigError }
+      : notice === 'server-not-told'
+        ? { kind: 'info', text: LOGOUT_NOTICE }
+        : null,
   );
   const [submitting, setSubmitting] = useState(false);
 

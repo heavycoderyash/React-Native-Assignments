@@ -551,3 +551,33 @@ getUser (server check) ─ ok ──────▶ show name, email, initials, 
 - Details come from the confirmed user, never from the signup form. A missing name or date has a fallback.
 - `user_metadata` is for display only, because users can edit it. The route guard is a convenience for the
   student; grants and RLS are what protect data.
+
+### Assignment 19 — Session persistence and logout (tag: `assignment-19`)
+
+- On phones, the Supabase client saves the session in AsyncStorage (`persistSession`) and renews it
+  (`autoRefreshToken`). On web the SDK uses its own browser storage. We never store tokens, passwords or an
+  `isLoggedIn` flag ourselves.
+- `AuthLifecycle` in the root layout refreshes tokens only while the app is in the foreground, and removes
+  its listeners on cleanup.
+- **Log Out** calls `signOut({ scope: 'local' })`, which ends the session on this device only. The button is
+  disabled while it runs, and the route is replaced, so Back cannot return to the profile.
+- The SDK can report an error after it has already removed the session here, for example when offline. The
+  app therefore checks which session is left:
+
+| After `signOut` | What the student sees |
+|---|---|
+| No session, no error | Signup screen |
+| No session, server not reached | Signup screen: "You are logged out on this device, but..." |
+| Session still there, or storage failed | Stays on the profile with an error |
+
+- `AuthLifecycle` empties the basket on `SIGNED_OUT`, so it also happens when the server ends a session.
+  Guests can keep browsing.
+
+| | Session | Cart |
+|---|---|---|
+| Kept in | AsyncStorage, by the SDK | React state |
+| After closing the app | Still signed in, once checked with the server | Empty |
+| After logout | Removed | Emptied |
+
+- **Not production security:** AsyncStorage is not encrypted. A real release would need encrypted
+  storage and a security review.
