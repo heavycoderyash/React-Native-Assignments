@@ -11,8 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import FloatingCartBar from '@/components/FloatingCartBar';
 import ProductCard from '@/components/ProductCard';
-import { useCart } from '@/context/CartContext';
 import { Category, toCategory } from '@/types/category';
 import { Product, toProduct } from '@/types/product';
 import { supabase, supabaseConfigError } from '@/utils/supabase';
@@ -25,7 +25,6 @@ const EMPTY_CELL: EmptyCell = { id: 'empty-cell', isEmptyCell: true };
 
 export default function CategoryScreen() {
   const router = useRouter();
-  const { cartItems } = useCart();
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [status, setStatus] = useState<Status>('loading');
@@ -160,11 +159,6 @@ export default function CategoryScreen() {
               <Text style={styles.meta}>
                 {products.length} {products.length === 1 ? 'item' : 'items'} available
               </Text>
-              {/* Temporary cart check, replaced by the cart bar in A13. */}
-              <Text style={styles.meta}>
-                Cart test: {cartItems.reduce((sum, item) => sum + item.count, 0)} units in{' '}
-                {cartItems.length} rows
-              </Text>
             </View>
           }
           ListEmptyComponent={
@@ -190,6 +184,8 @@ export default function CategoryScreen() {
           <BackButton onPress={goBack} />
         </View>
       )}
+
+      <FloatingCartBar />
     </SafeAreaView>
   );
 }

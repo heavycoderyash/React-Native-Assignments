@@ -1,11 +1,13 @@
 import { createContext, ReactNode, useContext, useState } from 'react';
 
-import { addItem, countOf, decrementItem } from '@/context/cart-operations';
+import { addItem, countOf, decrementItem, getTotals } from '@/context/cart-operations';
 import { CartItem } from '@/types/cart';
 import { Product } from '@/types/product';
 
 type CartContextValue = {
   cartItems: CartItem[];
+  totalItems: number; // units, not rows
+  totalAmount: number; // rupees
   addToCart: (product: Product) => void;
   decrementQuantity: (productId: string) => void;
   getProductCount: (productId: string) => number;
@@ -28,8 +30,19 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const getProductCount = (productId: string) => countOf(cartItems, productId);
 
+  // Derived from cartItems, so there is no second state to keep in sync.
+  const { totalItems, totalAmount } = getTotals(cartItems);
+
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, decrementQuantity, getProductCount }}>
+    <CartContext.Provider
+      value={{
+        cartItems,
+        totalItems,
+        totalAmount,
+        addToCart,
+        decrementQuantity,
+        getProductCount,
+      }}>
       {children}
     </CartContext.Provider>
   );

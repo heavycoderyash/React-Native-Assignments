@@ -394,3 +394,13 @@ open, so a change made in Supabase appears after reopening the screen, not insta
 - Every basket change is a functional update, so five fast taps on plus after ADD give 6.
 - Buttons are 40 px high with labels such as "Increase Pocket Calculator". The price sits above them, so
   the card also fits on a 320 px wide phone.
+
+### Assignment 13 — Floating cart summary (tag: `assignment-13`)
+
+- `totalItems` (sum of counts) and `totalAmount` (sum of price × count) are derived with `reduce` from
+  `cartItems` on every render. They are never stored, so they cannot fall out of step with the rows.
+- Two units of one product are 2 items but 1 row.
+- `FloatingCartBar` appears on Home and category screens, hides when the basket is empty, and opens `/cart`.
+- The bar sits after the scrolling list instead of on top of it, so the last product stays reachable. On
+  iOS, Home adds the tab bar's inset below it; Android already ends the screen above the tab bar.
+- `utils/format.ts` formats every price with two decimals.

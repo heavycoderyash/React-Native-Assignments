@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import QuantityControl from '@/components/QuantityControl';
 import { useCart } from '@/context/CartContext';
 import { Product } from '@/types/product';
+import { formatRupees } from '@/utils/format';
 
 type ProductCardProps = {
   product: Product;
@@ -39,7 +40,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         <Text style={styles.quantity}>{product.quantity}</Text>
 
         <View style={styles.footer}>
-          <Text style={styles.price}>₹{product.price}</Text>
+          <Text style={styles.price}>{formatRupees(product.price)}</Text>
           {count === 0 ? (
             <Pressable
               style={({ pressed }) => [styles.addButton, pressed && styles.addButtonPressed]}

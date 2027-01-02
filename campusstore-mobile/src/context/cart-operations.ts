@@ -24,3 +24,11 @@ export function decrementItem(items: CartItem[], productId: string): CartItem[] 
     .map((item) => (item.product.id === productId ? { ...item, count: item.count - 1 } : item))
     .filter((item) => item.count > 0);
 }
+
+// Totals are calculated from the rows every time, so they can never be out of date.
+export function getTotals(items: CartItem[]) {
+  return {
+    totalItems: items.reduce((sum, item) => sum + item.count, 0),
+    totalAmount: items.reduce((sum, item) => sum + item.product.price * item.count, 0),
+  };
+}

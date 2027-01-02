@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,14 +10,19 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import CategoryCard from '@/components/CategoryCard';
+import FloatingCartBar from '@/components/FloatingCartBar';
 import { Category, toCategory } from '@/types/category';
 import { supabase, supabaseConfigError } from '@/utils/supabase';
 
 export default function HomeScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  // iOS draws the tab bar over the screen and includes it in the bottom inset.
+  // Android already ends the screen above the tab bar.
+  const cartBarInset = Platform.OS === 'ios' ? insets.bottom : 0;
   const [searchQuery, setSearchQuery] = useState('');
   const trimmedQuery = searchQuery.trim();
 
@@ -172,6 +178,8 @@ export default function HomeScreen() {
           </View>
         </View>
       </ScrollView>
+
+      <FloatingCartBar bottomInset={cartBarInset} />
     </SafeAreaView>
   );
 }

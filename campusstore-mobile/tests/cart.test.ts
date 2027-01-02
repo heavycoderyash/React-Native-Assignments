@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addItem, countOf, decrementItem } from '../src/context/cart-operations.ts';
+import { addItem, countOf, decrementItem, getTotals } from '../src/context/cart-operations.ts';
 import type { CartItem } from '../src/types/cart.ts';
 import type { Product } from '../src/types/product.ts';
+import { formatRupees } from '../utils/format.ts';
 
 const product = (id: string, name: string, price: number): Product => ({
   id,
@@ -62,4 +63,19 @@ test('ADD, plus, minus, minus goes 1, 2, 1, then the row is gone', () => {
 test('decreasing an unknown id leaves every row unchanged', () => {
   const items = basket(notebook, notebook, pen);
   assert.deepEqual(decrementItem(items, 'does-not-exist'), items);
+});
+
+test('two ₹50 notebooks and a ₹30 pen are 3 items and ₹130.00', () => {
+  const items = basket(notebook, notebook, pen);
+  const totals = getTotals(items);
+  assert.equal(totals.totalItems, 3);
+  assert.equal(formatRupees(totals.totalAmount), '₹130.00');
+
+  const afterDecrease = getTotals(decrementItem(items, '1'));
+  assert.equal(afterDecrease.totalItems, 2);
+  assert.equal(formatRupees(afterDecrease.totalAmount), '₹80.00');
+});
+
+test('an empty basket has zero totals', () => {
+  assert.deepEqual(getTotals([]), { totalItems: 0, totalAmount: 0 });
 });
