@@ -39,6 +39,40 @@ category/[id] ─── select category + products ────┘      (publish
 **Security:** the app uses the public `anon` role. It has `SELECT` only, and RLS policies allow reading
 the public catalogue. Inserts, updates and deletes are denied. The cart never contacts the database.
 
+## Cart
+
+```text
+RootLayout
+ └─ CartProvider            one basket: useState<CartItem[]>
+     └─ Stack
+         ├─ Home ───────── FloatingCartBar
+         ├─ category/[id] ─ ProductCard (ADD / − count +), FloatingCartBar
+         └─ cart ───────── CartRow list, total, Clear Cart
+```
+
+**State shape:** `cartItems: { product: Product; count: number }[]`. This is the only cart state.
+
+- At most one row per `product.id`, and every `count` is 1 or more.
+- `product.quantity` is the **pack size** text from the database ("Pack of 5"). `count` is the **number of
+  packs selected**. Three of "Pack of 5" has `count: 3`; `quantity` stays "Pack of 5".
+
+| Action | What it does |
+|---|---|
+| `addToCart(product)` | New row with count 1, or count + 1 on the existing row with the latest product details |
+| `decrementQuantity(id)` | Count − 1; the row is removed at zero; unknown ID changes nothing |
+| `removeFromCart(id)` | Removes the whole row; unknown ID changes nothing |
+| `clearCart()` | Empties the basket |
+| `getProductCount(id)` | Count for that product, or 0 |
+
+**Derived, never stored:** `totalItems` = sum of counts, `totalAmount` = sum of price × count.
+
+**Why it resets:** the basket lives in React state, which is memory only. Navigation keeps it because the
+provider stays mounted; closing or reloading the app destroys it. Nothing is written to the phone or to
+Supabase at this stage.
+
+**Limitation:** a row keeps the product details from its last add. If a price changes in Supabase, the cart
+shows the new one after the product is added again from its reloaded category.
+
 ## Screenshots
 
 | Home(1) | Home(2) | Category (FlatList) | Empty category | Category not found |
@@ -53,8 +87,11 @@ These screenshots are from the A5 local catalogue.
 Root Stack (src/app/_layout.tsx)
  ├─ (tabs)  ─ native tabs (src/app/(tabs)/_layout.tsx)
  │    ├─ Home    (index.tsx)   search + category grid
- │    │     └─ tap category ─▶ router.push({ pathname: '/category/[id]', params: { id } })
+ │    │     └─ tap category ─▶ router.navigate({ pathname: '/category/[id]', params: { id } })
  │    └─ Explore (explore.tsx)
+ ├─ cart  (src/app/cart.tsx)  opened from FloatingCartBar
+ │     ├─ has rows → cart list, total, Clear Cart
+ │     └─ empty    → "Your cart is empty" + Start Shopping (Home)
  └─ category/[id]  (src/app/category/[id].tsx)
        ├─ waiting for Supabase    → loading indicator
        ├─ request or setup error  → "Couldn't load this category" + Back to Home
@@ -77,6 +114,9 @@ postman/
   CampusStore.postman_collection.json
 utils/
   supabase.ts            shared client + configuration check
+  format.ts              rupee formatting
+tests/
+  cart.test.ts           basket rules (npm test)
 src/
   app/
     _layout.tsx          root Stack
@@ -86,10 +126,18 @@ src/
       explore.tsx        Explore tab
     category/
       [id].tsx           live category screen (FlatList)
+    cart.tsx             cart screen
   components/
     CategoryCard.tsx     reusable category card (onPress callback)
-    ProductCard.tsx      reusable product card (onAdd callback)
+    ProductCard.tsx      reusable product card (ADD or quantity)
+    QuantityControl.tsx  minus, count, plus
+    FloatingCartBar.tsx  item count, total, View Cart
+    CartRow.tsx          one row of the cart screen
+  context/
+    CartContext.tsx      CartProvider + useCart
+    cart-operations.ts   pure basket rules and totals
   types/
+    cart.ts              CartItem type
     category.ts          Category type + toCategory
     product.ts           Product type + toProduct
 .env.example             blank placeholders
@@ -414,3 +462,37 @@ open, so a change made in Supabase appears after reopening the screen, not insta
 - The footer shows the same derived `totalItems` and `totalAmount` as the floating bar.
 - When the last product goes, the footer disappears and "Your cart is empty" appears with Start Shopping,
   which returns to Home. There is no checkout button.
+
+### Assignment 15 — Hardened shopping flow (tag: `assignment-15`)
+
+Two reproducible bugs were found and fixed:
+
+| Bug | How to reproduce (A14) | Cause and fix |
+|---|---|---|
+| Cart total disagreed with the product card | Add Masala Chips at ₹40, change its price to ₹45 in Supabase, reopen the category, tap plus. Card: ₹45. Cart: 2 items, ₹80 | The row kept the first product copy. `addItem` now stores the latest one: ₹90. Covered by a unit test |
+| Double tap opened a category twice | Tap a category twice quickly, then Back. The same category is still open | Home used `router.push`. It now uses `router.navigate`, which ignores a route that is already open |
+
+**Regression matrix.** The browser column was run in Chrome with a local test API holding the seed data.
+Repeat each case on a phone with your Supabase project for the demo.
+
+| # | Case | Expected | Browser | Phone |
+|---|---|---|---|---|
+| 1 | Add from two categories, three products | Cards, bar, cart rows and cart total agree | Pass | |
+| 2 | Five fast taps on plus after ADD | Count is 6 | Pass | |
+| 3 | Minus at count 1 | Card returns to ADD, row and bar disappear | Pass | |
+| 4 | Remove one row | Other rows and their total are unchanged | Pass | |
+| 5 | Clear Cart, then Cancel | No change | Pass | |
+| 6 | Clear Cart, then confirm | Empty cart, no bar, cards show ADD | Pass | |
+| 7 | Add again after clearing | Starts from 1 | Pass | |
+| 8 | Back from cart | Basket preserved | Pass | |
+| 9 | Double tap a category or View Cart | One screen opens | Pass | |
+| 10 | Price changed in Supabase, then add again | Card and cart use the new price | Pass | |
+| 11 | Empty category with items in the cart | "No products here yet" and the bar | Pass | |
+| 12 | Unknown category | "Category not found" | Pass | |
+| 13 | Failed request | "Couldn't load this category", no mock products | Pass | |
+| 14 | Odd and even product counts | Equal card widths, last card reachable above the bar | Pass | |
+| 15 | Reload the app | Cart is empty; catalogue unchanged | Pass | |
+| 16 | `npm test` and `npx tsc --noEmit` | No failures | Pass | n/a |
+
+**Accessibility:** every cart button has a role and a label that names its product, count changes are
+announced, and quantity buttons are 40 px. Lists are keyed by product ID.

@@ -62,7 +62,8 @@ export default function HomeScreen() {
   }, []);
 
   const handleCategoryPress = (category: Category) => {
-    router.push({ pathname: '/category/[id]', params: { id: category.id } });
+    // navigate (not push) so a double tap does not open the same category twice.
+    router.navigate({ pathname: '/category/[id]', params: { id: category.id } });
   };
 
   return (

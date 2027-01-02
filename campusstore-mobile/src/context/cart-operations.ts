@@ -9,8 +9,9 @@ export function addItem(items: CartItem[], product: Product): CartItem[] {
   if (!existing) {
     return [...items, { product, count: 1 }];
   }
+  // Keep the newest product details: its price may have changed since the first add.
   return items.map((item) =>
-    item.product.id === product.id ? { ...item, count: item.count + 1 } : item,
+    item.product.id === product.id ? { product, count: item.count + 1 } : item,
   );
 }
 

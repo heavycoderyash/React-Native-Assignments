@@ -91,3 +91,9 @@ test('₹80 × 2 and ₹25 × 3 are 5 units in 2 rows, ₹235.00; removing one l
   assert.deepEqual(remaining, [items[1]]);
   assert.equal(getTotals(remaining).totalAmount, 75);
 });
+
+test('adding again uses the latest price, so the cart matches the product card', () => {
+  const items = addItem(basket(notebook), { ...notebook, price: 60 });
+  assert.equal(items.length, 1);
+  assert.equal(getTotals(items).totalAmount, 120);
+});
