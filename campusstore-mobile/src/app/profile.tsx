@@ -1,24 +1,248 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-// Placeholder for A17. The protected profile comes in A18, so this shows no account details.
+import { ProfileDetails, toProfileDetails } from '@/utils/profile';
+import { supabase, supabaseConfigError } from '@/utils/supabase';
+
+// Each state is separate, and only 'ready' carries private details.
+type ProfileState =
+  | { status: 'loading' }
+  | { status: 'notConfigured' }
+  | { status: 'offline' }
+  | { status: 'expired' }
+  | { status: 'ready'; details: ProfileDetails };
+
 export default function ProfileScreen() {
+  const router = useRouter();
+  const [state, setState] = useState<ProfileState>({ status: 'loading' });
+  const [attempt, setAttempt] = useState(0);
+
+  // Runs every time the screen comes into focus, and again when Retry changes `attempt`.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      const checkUser = async (): Promise<ProfileState | 'guest'> => {
+        if (!supabase) return { status: 'notConfigured' };
+
+        // Step 1: is there a session on this device?
+        const { data, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError) return failureState(sessionError);
+        if (!data.session) return 'guest';
+
+        // Step 2: ask the server who it belongs to. The saved session alone is not proof.
+        const { data: userData, error: userError } = await supabase.auth.getUser();
+        if (userError) return failureState(userError);
+        return { status: 'ready', details: toProfileDetails(userData.user) };
+      };
+
+      const loadProfile = async () => {
+        // Remove any earlier details before checking again.
+        setState({ status: 'loading' });
+        const result = await checkUser().catch((error: unknown) => failureState(error));
+        if (!isActive) return;
+
+        if (result === 'guest') {
+          router.replace('/signup');
+        } else {
+          setState(result);
+        }
+      };
+
+      loadProfile();
+
+      return () => {
+        isActive = false;
+      };
+      // attempt is not read above; listing it makes Retry run the check again.
+    }, [attempt, router]),
+  );
+
+  // Drops the rejected session from this device before asking for a new sign-in.
+  const signInAgain = async () => {
+    await supabase?.auth.signOut({ scope: 'local' });
+    router.replace('/signup');
+  };
+
   return (
-    <View style={styles.container}>
-      <Text style={styles.text}>You are signed in.</Text>
+    <SafeAreaView style={styles.safeArea} edges={['left', 'right', 'bottom']}>
+      {state.status === 'loading' ? (
+        <View style={styles.centered}>
+          <ActivityIndicator size="large" color={COLORS.primary} />
+          <Text style={styles.messageText}>Checking your account...</Text>
+        </View>
+      ) : state.status === 'notConfigured' ? (
+        <ProfileMessage
+          title="Accounts are not set up"
+          text={supabaseConfigError ?? 'Supabase is not configured.'}
+          actionLabel="Back to Home"
+          onAction={() => router.dismissTo('/')}
+        />
+      ) : state.status === 'offline' ? (
+        <ProfileMessage
+          title="Couldn't load your profile"
+          text="The server could not be reached. Check your connection and try again."
+          actionLabel="Retry"
+          onAction={() => setAttempt((current) => current + 1)}
+        />
+      ) : state.status === 'expired' ? (
+        <ProfileMessage
+          title="Please sign in again"
+          text="Your session has ended or is no longer valid."
+          actionLabel="Sign In"
+          onAction={signInAgain}
+        />
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.avatar} accessible={false}>
+            <Text style={styles.avatarText}>{state.details.initials}</Text>
+          </View>
+          <Text style={styles.name}>{state.details.name}</Text>
+
+          <View style={styles.card}>
+            <Text style={styles.label}>Email</Text>
+            <Text style={styles.value}>{state.details.email}</Text>
+            <Text style={[styles.label, styles.nextLabel]}>Member since</Text>
+            <Text style={styles.value}>{state.details.memberSince}</Text>
+          </View>
+
+          <ActionButton label="Continue Shopping" onPress={() => router.dismissTo('/')} />
+        </ScrollView>
+      )}
+    </SafeAreaView>
+  );
+}
+
+// Offline means "try again"; any other failure means the session cannot be trusted.
+function failureState(error: unknown): ProfileState {
+  return { status: isAuthRetryableFetchError(error) ? 'offline' : 'expired' };
+}
+
+type ProfileMessageProps = {
+  title: string;
+  text: string;
+  actionLabel: string;
+  onAction: () => void;
+};
+
+function ProfileMessage({ title, text, actionLabel, onAction }: ProfileMessageProps) {
+  return (
+    <View style={styles.centered} accessibilityRole="alert">
+      <Text style={styles.messageTitle}>{title}</Text>
+      <Text style={styles.messageText}>{text}</Text>
+      <ActionButton label={actionLabel} onPress={onAction} />
     </View>
   );
 }
 
+function ActionButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+      onPress={onPress}
+      accessibilityRole="button">
+      <Text style={styles.buttonText}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const COLORS = {
+  primary: '#1E3A8A',
+  background: '#F4F6FB',
+  surface: '#FFFFFF',
+  textDark: '#0F172A',
+  textMuted: '#475569',
+  border: '#D6DCE8',
+};
+
 const styles = StyleSheet.create({
-  container: {
+  safeArea: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#F4F6FB',
+    padding: 32,
   },
-  text: {
-    fontSize: 18,
+  messageTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    textAlign: 'center',
+    color: COLORS.textDark,
+  },
+  messageText: {
+    marginTop: 8,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+    color: COLORS.textMuted,
+  },
+  content: {
+    alignItems: 'center',
+    padding: 24,
+  },
+  avatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+  },
+  avatarText: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: '#FFFFFF',
+  },
+  name: {
+    marginTop: 14,
+    fontSize: 24,
+    fontWeight: '800',
+    textAlign: 'center',
+    color: COLORS.textDark,
+  },
+  card: {
+    alignSelf: 'stretch',
+    marginTop: 24,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.surface,
+  },
+  label: {
+    fontSize: 13,
+    color: COLORS.textMuted,
+  },
+  nextLabel: {
+    marginTop: 14,
+  },
+  value: {
+    marginTop: 2,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#0F172A',
+    color: COLORS.textDark,
+  },
+  button: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    marginTop: 24,
+    paddingHorizontal: 28,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+  },
+  buttonText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: '#FFFFFF',
+  },
+  pressed: {
+    opacity: 0.8,
   },
 });

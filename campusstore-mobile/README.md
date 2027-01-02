@@ -530,3 +530,24 @@ announced, and quantity buttons are 40 px. Lists are keyed by product ID.
 - Passwords are cleared after a successful reply.
 - **Classroom setup:** in a separate development project, turn off "Confirm email" for the Email provider
   in the Supabase Auth settings to get a session immediately. Keep it on in any real project.
+
+### Assignment 18 — Protected profile (tag: `assignment-18`)
+
+- The Account button opens `/profile`, which checks the account every time it comes into focus:
+
+```text
+getSession ─ no session ──────────▶ replace with /signup
+    │
+    session
+    ▼
+getUser (server check) ─ ok ──────▶ show name, email, initials, join date
+    ├─ server not reachable ──────▶ "Couldn't load your profile" + Retry
+    └─ session rejected ──────────▶ "Please sign in again" + Sign In
+```
+
+- `getSession` only reads what is saved on the device; `getUser` asks the server whether it is still valid.
+- Nothing private is rendered while checking. Only the `ready` state holds profile details, so an earlier
+  user's data cannot remain after a failure.
+- Details come from the confirmed user, never from the signup form. A missing name or date has a fallback.
+- `user_metadata` is for display only, because users can edit it. The route guard is a convenience for the
+  student; grants and RLS are what protect data.

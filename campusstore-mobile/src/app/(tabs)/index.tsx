@@ -80,7 +80,7 @@ export default function HomeScreen() {
           </View>
           <Pressable
             style={({ pressed }) => [styles.accountButton, pressed && styles.accountPressed]}
-            onPress={() => router.navigate('/signup')}
+            onPress={() => router.navigate('/profile')}
             accessibilityRole="button"
             accessibilityLabel="Open your account">
             <Text style={styles.accountText}>Account</Text>
